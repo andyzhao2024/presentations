@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>AI Agent 落地实践</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; margin: 0; background: #0A1628; }
+  body { font-family: 'Inter', 'Microsoft YaHei', -apple-system, 'Segoe UI', sans-serif; }
+  #stage { position: fixed; inset: 0; display: grid; place-items: center; }
+  #card {
+    position: relative; width: min(94vw, 177.78vh); height: min(56.25vw, 94vh);
+    background: #F4F6F9; box-shadow: 0 24px 80px rgba(0,0,0,.55);
+    overflow: hidden;
+  }
+  .slide { position: absolute; inset: 0; opacity: 0; transition: opacity .35s ease; }
+  .slide.active { opacity: 1; }
+  .slide svg { display: block; width: 100%; height: 100%; }
+  #hud {
+    position: fixed; right: 20px; bottom: 16px; display: flex; gap: 10px;
+    align-items: center; z-index: 30;
+  }
+  #counter { color: #94A3B8; font-size: 13px; font-weight: 600; letter-spacing: .08em; }
+  .btn {
+    appearance: none; border: 0; border-radius: 8px; padding: 8px 14px;
+    font-size: 13px; font-weight: 600; text-decoration: none; cursor: pointer;
+    background: #0066CC; color: #fff; box-shadow: 0 10px 26px rgba(0,34,84,.28);
+  }
+  .btn.ghost { background: rgba(255,255,255,.12); color: #E2E8F0; }
+  .btn:hover { filter: brightness(1.08); }
+  #notes {
+    position: fixed; left: 20px; bottom: 16px; max-width: 46ch; padding: 12px 16px;
+    background: rgba(10,22,40,.86); color: #CBD5E1; font-size: 13px; line-height: 1.6;
+    border-left: 3px solid #00A86B; border-radius: 6px; display: none; z-index: 30;
+  }
+  #notes.on { display: block; }
+  #arrows { position: fixed; left: 20px; top: 50%; transform: translateY(-50%);
+    display: flex; flex-direction: column; gap: 10px; z-index: 30; }
+  @media (max-width: 760px) { #arrows { display: none; } #notes { display: none !important; } }
+</style>
+</head>
+<body>
+<div id="stage"><div id="card">
+  <div class="slide" data-note="大家好，今天分享的主题是 AI Agent 落地实践。过去一年，几乎所有团队都在谈智能体，但真正走到生产、跑出可衡量回报的仍然是少数。这八页内容不讲概念科普，而是把从试点到生产这段路拆开来看：怎么选场景、怎么搭架构、怎么加护栏，最后给出一个九十天可以执行的动作清单。我们开始。"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+  <defs>
+    <linearGradient id="darkBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0A1628" />
+      <stop offset="100%" stop-color="#1A2A4A" />
+    </linearGradient>
+    <linearGradient id="decoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0066CC" />
+      <stop offset="100%" stop-color="#00A86B" />
+    </linearGradient>
+  </defs>
+
+  <g id="bg">
+    <rect x="0" y="0" width="1280" height="720" fill="url(#darkBg)" />
+    <line x1="420" y1="0" x2="420" y2="720" stroke="#0066CC" stroke-width="1" stroke-opacity="0.18" />
+    <line x1="470" y1="120" x2="1216" y2="120" stroke="#FFFFFF" stroke-width="1" stroke-opacity="0.06" />
+    <line x1="470" y1="600" x2="1216" y2="600" stroke="#FFFFFF" stroke-width="1" stroke-opacity="0.06" />
+  </g>
+
+  <g id="decor-shapes">
+    <polygon points="0,0 300,0 180,360 300,720 0,720" fill="url(#decoGrad)" fill-opacity="0.16" />
+    <polygon points="300,0 470,0 366,214" fill="url(#decoGrad)" fill-opacity="0.10" />
+    <polygon points="180,360 366,214 310,474" fill="#0066CC" fill-opacity="0.14" />
+    <polygon points="310,474 396,720 300,720" fill="#00A86B" fill-opacity="0.12" />
+    <polygon points="366,214 470,0 420,360 470,720 396,720 310,474" fill="none" stroke="#00A86B" stroke-width="1.5" stroke-opacity="0.30" />
+    <rect x="52" y="628" width="16" height="16" fill="#00A86B" fill-opacity="0.85" />
+    <rect x="76" y="628" width="16" height="16" fill="#0066CC" fill-opacity="0.85" />
+    <rect x="100" y="628" width="16" height="16" fill="#FFFFFF" fill-opacity="0.35" />
+    <rect x="124" y="628" width="16" height="16" fill="none" stroke="#00A86B" stroke-width="1.5" stroke-opacity="0.70" />
+  </g>
+
+  <g id="cover-kicker">
+    <text x="470" y="236" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#00A86B" letter-spacing="2">▎ AI AGENT · 落地实践</text>
+  </g>
+
+  <g id="cover-title">
+    <text x="470" y="330" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="64" font-weight="700" fill="#FFFFFF">AI Agent 落地实践</text>
+    <text x="470" y="388" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="28" fill="#FFFFFF" fill-opacity="0.82">从试点到生产：场景选择、参考架构与工程护栏</text>
+    <rect x="470" y="418" width="96" height="4" fill="#00A86B" />
+    <line x1="566" y1="420" x2="1140" y2="420" stroke="#FFFFFF" stroke-width="1" stroke-opacity="0.18" />
+    <text x="470" y="462" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" fill="#94A3B8">2026.12 · 企业实践分享</text>
+  </g>
+
+  <g id="cover-cta">
+    <path fill="#0066CC" d="M478,500 H686 A8,8 0 0 1 694,508 V548 A8,8 0 0 1 686,556 H478 A8,8 0 0 1 470,548 V508 A8,8 0 0 1 478,500 Z" />
+    <text x="582" y="536" text-anchor="middle" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="22" font-weight="700" fill="#FFFFFF">开始阅读 →</text>
+    <text x="718" y="535" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="16" fill="#94A3B8">8 页 · 约 12 分钟</text>
+  </g>
+
+  <g id="decor-side-label">
+    <text x="1242" y="640" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="16" fill="#94A3B8" letter-spacing="3" transform="rotate(-90, 1242, 640)">AI AGENT IN PRACTICE · 2026</text>
+  </g>
+
+  <g id="pagenumber-cover">
+    <text x="1216" y="690" text-anchor="end" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#94A3B8">01 / 08</text>
+  </g>
+</svg></div>
+  <div class="slide" data-note="先看现实。麦肯锡今年的调研显示，将近九成的组织已经在至少一个职能里用上了人工智能，但真正在任一职能里把智能体规模化的公司不到一成。这中间掉队的部分，就是所谓的试点陷阱：试验很多，规模化很少。Gartner 预测，到二〇二七年底，超过四成的智能体项目会被取消；MIT 的研究也发现，绝大多数生成式人工智能试点没有带来可衡量的损益影响。问题出在哪里？不是模型不够聪明，而是场景没选对、流程没重构、护栏没搭好。这就是接下来几页要逐个回答的问题。"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+  <defs>
+    <linearGradient id="stageGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0066CC"/>
+      <stop offset="100%" stop-color="#00A86B"/>
+    </linearGradient>
+  </defs>
+
+  <g id="bg">
+    <rect x="0" y="0" width="1280" height="720" fill="#F4F6F9"/>
+  </g>
+
+  <g id="decor-rail">
+    <rect x="40" y="56" width="4" height="608" fill="#00A86B"/>
+  </g>
+
+  <g id="header">
+    <text x="64" y="92" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="36" font-weight="700" fill="#0066CC">为什么是现在：热潮之下，落地仍在爬坡</text>
+    <text x="1216" y="94" text-anchor="end" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" fill="#333333" fill-opacity="0.65">Agent 很热，但从试点走到生产仍是少数派</text>
+    <line x1="64" y1="112" x2="1216" y2="112" stroke="#0066CC" stroke-width="2"/>
+    <rect x="64" y="110" width="72" height="4" fill="#00A86B"/>
+  </g>
+
+  <g id="chart-funnel">
+    <polygon points="94,168 714,168 664,254 144,254" fill="#0066CC"/>
+    <text x="404" y="213" text-anchor="middle" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="52" font-weight="700" fill="#FFFFFF">62%</text>
+    <text x="404" y="244" text-anchor="middle" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" fill="#FFFFFF">正在试验 AI Agent</text>
+
+    <polygon points="404,258 414,268 394,268" fill="#0066CC" fill-opacity="0.45"/>
+
+    <polygon points="184,272 624,272 574,358 234,358" fill="url(#stageGrad)"/>
+    <text x="404" y="317" text-anchor="middle" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="52" font-weight="700" fill="#FFFFFF">23%</text>
+    <text x="404" y="348" text-anchor="middle" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" fill="#FFFFFF">在 1–2 个职能开始扩展</text>
+
+    <polygon points="404,362 414,372 394,372" fill="#0066CC" fill-opacity="0.45"/>
+
+    <polygon points="274,376 534,376 504,462 304,462" fill="#00A86B"/>
+    <text x="404" y="421" text-anchor="middle" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="52" font-weight="700" fill="#FFFFFF">&lt;10%</text>
+    <text x="404" y="452" text-anchor="middle" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" fill="#FFFFFF">在任一职能真正规模化</text>
+
+    <line x1="532" y1="419" x2="574" y2="419" stroke="#00A86B" stroke-width="2"/>
+    <text x="582" y="412" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="22" font-weight="700" fill="#0066CC">试点陷阱</text>
+    <text x="582" y="438" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="16" fill="#333333" fill-opacity="0.70">从试验到规模化的断层</text>
+
+    <text x="64" y="496" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="16" fill="#333333" fill-opacity="0.65">从试验到规模化：每一级都在收窄（McKinsey，2025）</text>
+  </g>
+
+  <g id="stats-insights">
+    <text x="780" y="162" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#0066CC"><tspan fill="#00A86B">▎ </tspan>三个数字看清现实</text>
+
+    <rect x="780" y="180" width="436" height="100" fill="#FFFFFF"/>
+    <rect x="780" y="180" width="4" height="100" fill="#0066CC"/>
+    <text x="804" y="244" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="52" font-weight="700" fill="#0066CC">88%</text>
+    <text x="980" y="226" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#333333">至少一个职能已在使用 AI</text>
+    <text x="980" y="252" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#9CA3AF">McKinsey 2025</text>
+
+    <rect x="780" y="298" width="436" height="100" fill="#FFFFFF"/>
+    <rect x="780" y="298" width="4" height="100" fill="#00A86B"/>
+    <text x="804" y="362" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="52" font-weight="700" fill="#0066CC">&gt;40%</text>
+    <text x="980" y="344" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#333333">超四成项目将在 2027 年前取消</text>
+    <text x="980" y="370" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#9CA3AF">Gartner 预测 · 2027 年底前</text>
+
+    <rect x="780" y="416" width="436" height="100" fill="#FFFFFF"/>
+    <rect x="780" y="416" width="4" height="100" fill="#0066CC"/>
+    <text x="804" y="480" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="52" font-weight="700" fill="#0066CC">95%</text>
+    <text x="980" y="462" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#333333">GenAI 试点未见可衡量损益</text>
+    <text x="980" y="488" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#9CA3AF">MIT NANDA · 2025</text>
+
+    <text x="780" y="544" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#9CA3AF">口径不同，量级信号一致：试验很多，规模化很少。</text>
+  </g>
+
+  <g id="takeaway-band">
+    <rect x="64" y="572" width="1152" height="76" fill="#0A1628"/>
+    <rect x="64" y="572" width="6" height="76" fill="#00A86B"/>
+    <text x="92" y="617" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="22" font-weight="700" fill="#FFFFFF"><tspan fill="#00A86B">▎ </tspan>瓶颈不在模型能力，而在<tspan fill="#00A86B">场景选择、流程重构与工程护栏</tspan>。</text>
+  </g>
+
+  <g id="footer">
+    <text x="64" y="690" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#9CA3AF">数据来源：McKinsey《The State of AI in 2025》（n=1,993）；Gartner（2025）；MIT NANDA（2025）</text>
+    <text x="1216" y="690" text-anchor="end" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#9CA3AF">02 / 08</text>
+  </g>
+</svg>
+</div>
+  <div class="slide" data-note="在谈怎么做之前，先把边界认清楚。会回答问题的是聊天机器人，能执行动作、读取反馈、再调整下一步的，才叫 AI Agent。拆开来看，它由四部分组成：模型负责决策，工具是它的手脚，记忆提供上下文，而最关键的是那个执行、反馈、再调整的循环。也正因为如此，同样是问答，人去做和 Agent 去做是两回事。这里还有一个原则：能用工作流解决的，不要升级成自主循环；自主度从只读观察、仅建议、确认后执行，到限定范围内全自主，应当一级一级往上走。那么具体该从哪里入手？答案是选场景。"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+  <g id="bg">
+    <rect x="0" y="0" width="1280" height="720" fill="#F4F6F9"/>
+  </g>
+
+  <g id="decor-rail">
+    <rect x="40" y="56" width="4" height="608" fill="#00A86B"/>
+  </g>
+
+  <g id="header">
+    <text x="64" y="92" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="36" font-weight="700" fill="#0066CC">认清边界：能闭环的才叫 AI Agent</text>
+    <text x="1216" y="94" text-anchor="end" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" fill="#333333" fill-opacity="0.65">先分清「问答」与「执行」</text>
+    <line x1="64" y1="112" x2="1216" y2="112" stroke="#0066CC" stroke-width="2"/>
+    <rect x="64" y="110" width="72" height="4" fill="#00A86B"/>
+  </g>
+
+  <g id="hero-statement">
+    <text x="64" y="172" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#00A86B"><tspan>▎ </tspan><tspan fill="#0066CC">核心概念</tspan></text>
+    <text x="64" y="244" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="52" font-weight="700" fill="#0A1628">会回答，只是聊天机器人；</text>
+    <text x="64" y="316" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="52" font-weight="700" fill="#0066CC">能闭环，才是 AI Agent。</text>
+  </g>
+
+  <g id="formula-strip">
+    <line x1="64" y1="372" x2="314" y2="372" stroke="#0066CC" stroke-width="2"/>
+    <rect x="64" y="384" width="10" height="10" fill="#00A86B"/>
+    <text x="64" y="452" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="52" font-weight="700" fill="#0A1628">模型</text>
+    <text x="64" y="490" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" fill="#333333">决策核心</text>
+
+    <text x="339" y="452" text-anchor="middle" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="36" font-weight="700" fill="#00A86B">+</text>
+
+    <line x1="364" y1="372" x2="614" y2="372" stroke="#0066CC" stroke-width="2"/>
+    <rect x="364" y="384" width="10" height="10" fill="#00A86B"/>
+    <text x="364" y="452" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="52" font-weight="700" fill="#0A1628">工具</text>
+    <text x="364" y="490" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" fill="#333333">手脚：API 与系统</text>
+
+    <text x="639" y="452" text-anchor="middle" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="36" font-weight="700" fill="#00A86B">+</text>
+
+    <line x1="664" y1="372" x2="914" y2="372" stroke="#0066CC" stroke-width="2"/>
+    <rect x="664" y="384" width="10" height="10" fill="#00A86B"/>
+    <text x="664" y="452" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="52" font-weight="700" fill="#0A1628">记忆</text>
+    <text x="664" y="490" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" fill="#333333">上下文与历史</text>
+
+    <text x="939" y="452" text-anchor="middle" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="36" font-weight="700" fill="#00A86B">+</text>
+
+    <line x1="964" y1="372" x2="1214" y2="372" stroke="#0066CC" stroke-width="2"/>
+    <rect x="964" y="384" width="10" height="10" fill="#00A86B"/>
+    <text x="964" y="452" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="52" font-weight="700" fill="#0A1628">循环</text>
+    <text x="964" y="490" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" fill="#333333">执行 → 反馈 → 调整</text>
+  </g>
+
+  <g id="contrast-notes">
+    <text x="64" y="548" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="22" fill="#333333"><tspan fill="#00A86B">▎ </tspan>问答：给出答案，人去做。</text>
+    <text x="64" y="584" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="22" fill="#333333"><tspan fill="#00A86B">▎ </tspan>Agent：做出动作，看反馈，再调整。</text>
+
+    <line x1="64" y1="606" x2="1216" y2="606" stroke="#0066CC" stroke-width="1" stroke-opacity="0.25"/>
+    <text x="64" y="638" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="16" fill="#333333"><tspan fill="#0066CC" font-weight="700">自主度四档：</tspan><tspan fill="#0066CC" font-weight="700">L1</tspan> 只读观察 → <tspan fill="#0066CC" font-weight="700">L2</tspan> 仅建议 → <tspan fill="#0066CC" font-weight="700">L3</tspan> 执行前确认 → <tspan fill="#0066CC" font-weight="700">L4</tspan> 限定范围全自主</text>
+  </g>
+
+  <g id="footer">
+    <text x="64" y="690" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#9CA3AF">能用工作流（提示链、路由、编排者-工人）解决的，不升级为自主循环。</text>
+    <text x="1216" y="690" text-anchor="end" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#9CA3AF">03 / 08</text>
+  </g>
+</svg>
+</div>
+  <div class="slide" data-note="选场景，先摘低垂的果实。这张矩阵的两个轴，一个是业务价值，一个是落地可行性。右上角是优先落地：一线客服问答、研发代码助手、内部知识检索，流程清晰、数据充分、错误可承受。左上角价值高但难落地，适合小步试点攻坚；右下角价值不大但容易做，可以顺手提效；左下角，为智能体而智能体的演示项目，建议先放一放。判断一个场景能不能做，只问三个问题：流程是否清晰，数据是否充分，错误是否可承受。麦肯锡的建议也很直接：把八成资源投向十到二十个高价值场景。场景选定之后，下一步就是架构。"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+  <g id="bg">
+    <rect x="0" y="0" width="1280" height="720" fill="#F4F6F9"/>
+  </g>
+
+  <g id="decor-rail">
+    <rect x="40" y="56" width="4" height="608" fill="#00A86B"/>
+  </g>
+
+  <g id="header">
+    <text x="64" y="92" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="36" font-weight="700" fill="#0066CC">场景选择：先摘低垂的果实</text>
+    <text x="1216" y="94" text-anchor="end" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" fill="#333333" fill-opacity="0.65">按「业务价值 × 落地可行性」排优先级</text>
+    <line x1="64" y1="112" x2="1216" y2="112" stroke="#0066CC" stroke-width="2"/>
+    <rect x="64" y="110" width="72" height="4" fill="#00A86B"/>
+  </g>
+
+  <g id="axis-frame">
+    <rect x="64" y="168" width="28" height="432" fill="#0066CC" fill-opacity="0.08"/>
+    <text x="86" y="384" text-anchor="middle" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="16" font-weight="700" fill="#0066CC" transform="rotate(-90, 86, 384)">业务价值：上高下低</text>
+    <rect x="100" y="608" width="740" height="28" fill="#0066CC" fill-opacity="0.08"/>
+    <text x="470" y="627" text-anchor="middle" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="16" font-weight="700" fill="#0066CC">落地可行性：左低右高</text>
+  </g>
+
+  <g id="quadrant-tl">
+    <polygon points="100,168 442,168 460,186 460,374 100,374" fill="#FFFFFF"/>
+    <polygon points="100,168 232,168 218,204 100,204" fill="#0066CC"/>
+    <text x="114" y="192" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#FFFFFF">试点攻坚</text>
+    <text x="444" y="194" text-anchor="end" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#9CA3AF">高价值 · 低可行</text>
+    <text x="116" y="246" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" fill="#333333"><tspan fill="#00A86B">▎ </tspan>跨部门复杂流程编排</text>
+    <text x="116" y="282" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" fill="#333333"><tspan fill="#00A86B">▎ </tspan>高风险决策与审批</text>
+    <text x="116" y="318" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" fill="#333333"><tspan fill="#00A86B">▎ </tspan>端到端自动交易</text>
+  </g>
+
+  <g id="quadrant-tr">
+    <polygon points="480,168 822,168 840,186 840,374 480,374" fill="#FFFFFF"/>
+    <rect x="480" y="168" width="6" height="206" fill="#00A86B"/>
+    <polygon points="486,168 616,168 602,204 486,204" fill="#00A86B"/>
+    <text x="500" y="192" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#FFFFFF">优先落地</text>
+    <text x="824" y="194" text-anchor="end" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#0066CC" font-weight="700">高价值 · 高可行</text>
+    <text x="500" y="246" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" fill="#333333"><tspan fill="#00A86B">▎ </tspan>一线客服问答与工单分流</text>
+    <text x="500" y="282" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" fill="#333333"><tspan fill="#00A86B">▎ </tspan>研发代码助手与代码审查</text>
+    <text x="500" y="318" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" fill="#333333"><tspan fill="#00A86B">▎ </tspan>IT 支持与内部知识检索</text>
+  </g>
+
+  <g id="quadrant-bl">
+    <polygon points="100,394 442,394 460,412 460,600 100,600" fill="#FFFFFF"/>
+    <polygon points="100,394 232,394 218,430 100,430" fill="#0A1628"/>
+    <text x="114" y="418" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#FFFFFF">暂缓不做</text>
+    <text x="444" y="420" text-anchor="end" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#9CA3AF">低价值 · 低可行</text>
+    <text x="116" y="472" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" fill="#333333"><tspan fill="#00A86B">▎ </tspan>为 Agent 而 Agent 的演示项目</text>
+    <text x="116" y="520" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="16" fill="#9CA3AF">先放一放：等流程、数据与护栏成熟后再评估</text>
+  </g>
+
+  <g id="quadrant-br">
+    <polygon points="480,394 822,394 840,412 840,600 480,600" fill="#FFFFFF"/>
+    <polygon points="480,394 612,394 598,430 480,430" fill="#0066CC"/>
+    <text x="494" y="418" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#FFFFFF">顺手提效</text>
+    <text x="824" y="420" text-anchor="end" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#9CA3AF">低价值 · 高可行</text>
+    <text x="500" y="472" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" fill="#333333"><tspan fill="#00A86B">▎ </tspan>会议纪要与文案初稿</text>
+    <text x="500" y="508" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" fill="#333333"><tspan fill="#00A86B">▎ </tspan>报表整理与数据清洗</text>
+    <text x="500" y="544" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" fill="#333333"><tspan fill="#00A86B">▎ </tspan>邮件草拟与翻译</text>
+  </g>
+
+  <g id="sidebar-questions">
+    <rect x="864" y="168" width="352" height="432" fill="#0A1628"/>
+    <rect x="864" y="168" width="352" height="6" fill="#00A86B"/>
+    <text x="888" y="214" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="22" font-weight="700" fill="#FFFFFF"><tspan fill="#00A86B">▎ </tspan>筛选三问</text>
+
+    <rect x="888" y="236" width="34" height="34" fill="#0066CC"/>
+    <text x="905" y="260" text-anchor="middle" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#FFFFFF">01</text>
+    <text x="936" y="260" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="22" font-weight="700" fill="#FFFFFF">流程是否清晰？</text>
+
+    <rect x="888" y="298" width="34" height="34" fill="#0066CC"/>
+    <text x="905" y="322" text-anchor="middle" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#FFFFFF">02</text>
+    <text x="936" y="322" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="22" font-weight="700" fill="#FFFFFF">数据是否充分？</text>
+
+    <rect x="888" y="360" width="34" height="34" fill="#0066CC"/>
+    <text x="905" y="384" text-anchor="middle" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#FFFFFF">03</text>
+    <text x="936" y="384" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="22" font-weight="700" fill="#FFFFFF">错误是否可承受？</text>
+
+    <line x1="888" y1="424" x2="1192" y2="424" stroke="#FFFFFF" stroke-width="1" stroke-opacity="0.18"/>
+
+    <text x="888" y="462" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="22" font-weight="700" fill="#FFFFFF">把 <tspan fill="#00A86B">80%</tspan> 的资源，投向</text>
+    <text x="888" y="494" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="22" font-weight="700" fill="#FFFFFF">10–20 个高价值场景。</text>
+    <text x="888" y="544" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="16" fill="#94A3B8">先分清：这是问答问题，还是执行问题？</text>
+    <text x="888" y="582" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#94A3B8">— 归纳自 McKinsey 访谈与公开实践</text>
+  </g>
+
+  <g id="footer">
+    <text x="64" y="690" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#9CA3AF">归纳自 McKinsey 访谈与公开实践案例 ｜ 象限位置为示意，请按自身业务校准</text>
+    <text x="1216" y="690" text-anchor="end" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#9CA3AF">04 / 08</text>
+  </g>
+</svg>
+</div>
+  <div class="slide" data-note="这一页是一个可控优先的参考架构，分四层。最上面是交互层，对话入口、任务台和人工接管；第二层是编排层，负责规划路由、用状态机和有向无环图把关键控制流写进代码，并处理工具选择、重试和上下文裁剪；第三层是工具与数据层，业务接口、MCP 服务、知识库和数据库都在这里；最下面是治理与观测层，权限、审计、评测和全链路追踪。有一条底线请记住：付款、删除、对外发送这类不可逆操作，必须经过人工确认节点。多数跑通的生产系统，最后都收敛成一个编排者加两三个专职的执行单元。架构有了，还需要工程护栏。"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+  <g id="bg">
+    <rect x="0" y="0" width="1280" height="720" fill="#F4F6F9"/>
+  </g>
+
+  <g id="decor-rail">
+    <rect x="40" y="56" width="4" height="608" fill="#00A86B"/>
+  </g>
+
+  <g id="header">
+    <text x="64" y="92" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="36" font-weight="700" fill="#0066CC">参考架构：可控优先的四层系统</text>
+    <text x="1216" y="94" text-anchor="end" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" fill="#333333" fill-opacity="0.65">一个编排者 + 两三个专职 worker，先把最小闭环跑通</text>
+    <line x1="64" y1="112" x2="1216" y2="112" stroke="#0066CC" stroke-width="2"/>
+    <rect x="64" y="110" width="72" height="4" fill="#00A86B"/>
+  </g>
+
+  <g id="layer-1">
+    <polygon points="64,156 196,156 196,238 180,254 64,254" fill="#0066CC"/>
+    <text x="82" y="184" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="16" font-weight="700" fill="#FFFFFF" fill-opacity="0.80">01</text>
+    <text x="82" y="216" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#FFFFFF">交互层</text>
+
+    <rect x="208" y="166" width="320" height="78" fill="#FFFFFF"/>
+    <rect x="208" y="166" width="4" height="78" fill="#0066CC"/>
+    <text x="226" y="198" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#333333">对话 / IM 入口</text>
+    <text x="226" y="224" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="16" fill="#333333" fill-opacity="0.70">员工与客户的统一入口</text>
+
+    <rect x="552" y="166" width="320" height="78" fill="#FFFFFF"/>
+    <rect x="552" y="166" width="4" height="78" fill="#0066CC"/>
+    <text x="570" y="198" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#333333">任务台</text>
+    <text x="570" y="224" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="16" fill="#333333" fill-opacity="0.70">下发任务、查看进度与结果</text>
+
+    <rect x="896" y="166" width="320" height="78" fill="#FFFFFF"/>
+    <rect x="896" y="166" width="4" height="78" fill="#0066CC"/>
+    <text x="914" y="198" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#333333">人工接管</text>
+    <text x="914" y="224" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="16" fill="#333333" fill-opacity="0.70">随时介入、纠偏与审批</text>
+  </g>
+
+  <g id="layer-2">
+    <polygon points="64,266 196,266 196,348 180,364 64,364" fill="#0066CC"/>
+    <text x="82" y="294" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="16" font-weight="700" fill="#FFFFFF" fill-opacity="0.80">02</text>
+    <text x="82" y="326" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#FFFFFF">编排层</text>
+
+    <rect x="208" y="276" width="240" height="78" fill="#FFFFFF"/>
+    <rect x="208" y="276" width="4" height="78" fill="#0066CC"/>
+    <text x="226" y="308" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#333333">规划与路由</text>
+    <text x="226" y="334" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="16" fill="#333333" fill-opacity="0.70">拆解目标，分派子任务</text>
+
+    <rect x="464" y="276" width="240" height="78" fill="#FFFFFF"/>
+    <rect x="464" y="276" width="4" height="78" fill="#0066CC"/>
+    <text x="482" y="308" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#333333">状态机 / DAG</text>
+    <text x="482" y="334" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="16" fill="#333333" fill-opacity="0.70">关键节点由代码定义</text>
+
+    <rect x="720" y="276" width="240" height="78" fill="#FFFFFF"/>
+    <rect x="720" y="276" width="4" height="78" fill="#0066CC"/>
+    <text x="738" y="308" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#333333">工具选择与重试</text>
+    <text x="738" y="334" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="16" fill="#333333" fill-opacity="0.70">超时、重试与降级</text>
+
+    <rect x="976" y="276" width="240" height="78" fill="#FFFFFF"/>
+    <rect x="976" y="276" width="4" height="78" fill="#0066CC"/>
+    <text x="994" y="308" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#333333">上下文裁剪</text>
+    <text x="994" y="334" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="16" fill="#333333" fill-opacity="0.70">摘要、裁剪与隔离</text>
+  </g>
+
+  <g id="layer-3">
+    <polygon points="64,376 196,376 196,458 180,474 64,474" fill="#00A86B"/>
+    <text x="82" y="404" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="16" font-weight="700" fill="#FFFFFF" fill-opacity="0.85">03</text>
+    <text x="82" y="436" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#FFFFFF">工具与数据层</text>
+
+    <rect x="208" y="386" width="240" height="78" fill="#FFFFFF"/>
+    <rect x="208" y="386" width="4" height="78" fill="#00A86B"/>
+    <text x="226" y="418" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#333333">业务 API</text>
+    <text x="226" y="444" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="16" fill="#333333" fill-opacity="0.70">CRM、工单、订单等系统</text>
+
+    <rect x="464" y="386" width="240" height="78" fill="#FFFFFF"/>
+    <rect x="464" y="386" width="4" height="78" fill="#00A86B"/>
+    <text x="482" y="418" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#333333">MCP 服务</text>
+    <text x="482" y="444" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="16" fill="#333333" fill-opacity="0.70">内部 SaaS 优先接 MCP</text>
+
+    <rect x="720" y="386" width="240" height="78" fill="#FFFFFF"/>
+    <rect x="720" y="386" width="4" height="78" fill="#00A86B"/>
+    <text x="738" y="418" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#333333">RAG 知识库</text>
+    <text x="738" y="444" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="16" fill="#333333" fill-opacity="0.70">制度、文档与知识检索</text>
+
+    <rect x="976" y="386" width="240" height="78" fill="#FFFFFF"/>
+    <rect x="976" y="386" width="4" height="78" fill="#00A86B"/>
+    <text x="994" y="418" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#333333">数据库 / 缓存</text>
+    <text x="994" y="444" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="16" fill="#333333" fill-opacity="0.70">结构化数据与热点状态</text>
+  </g>
+
+  <g id="layer-4">
+    <polygon points="64,486 196,486 196,568 180,584 64,584" fill="#0A1628"/>
+    <text x="82" y="514" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="16" font-weight="700" fill="#FFFFFF" fill-opacity="0.80">04</text>
+    <text x="82" y="546" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#FFFFFF">治理与观测层</text>
+
+    <rect x="208" y="496" width="240" height="78" fill="#FFFFFF"/>
+    <rect x="208" y="496" width="4" height="78" fill="#0A1628"/>
+    <text x="226" y="528" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#333333">权限与凭证</text>
+    <text x="226" y="554" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="16" fill="#333333" fill-opacity="0.70">按最小权限授予，凭证隔离</text>
+
+    <rect x="464" y="496" width="240" height="78" fill="#FFFFFF"/>
+    <rect x="464" y="496" width="4" height="78" fill="#0A1628"/>
+    <text x="482" y="528" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#333333">审计日志</text>
+    <text x="482" y="554" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="16" fill="#333333" fill-opacity="0.70">全链路留痕，可追溯</text>
+
+    <rect x="720" y="496" width="240" height="78" fill="#FFFFFF"/>
+    <rect x="720" y="496" width="4" height="78" fill="#0A1628"/>
+    <text x="738" y="528" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#333333">评测集</text>
+    <text x="738" y="554" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="16" fill="#333333" fill-opacity="0.70">30–50 条真实任务</text>
+
+    <rect x="976" y="496" width="240" height="78" fill="#FFFFFF"/>
+    <rect x="976" y="496" width="4" height="78" fill="#0A1628"/>
+    <text x="994" y="528" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#333333">Trace 与成本</text>
+    <text x="994" y="554" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="16" fill="#333333" fill-opacity="0.70">单步回放、延迟与 Token</text>
+  </g>
+
+  <g id="baseline-band">
+    <rect x="64" y="600" width="1152" height="52" fill="#0A1628"/>
+    <rect x="64" y="600" width="6" height="52" fill="#00A86B"/>
+    <text x="92" y="634" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="22" font-weight="700" fill="#FFFFFF"><tspan fill="#00A86B">▎ </tspan>底线：不可逆操作（付款 / 删除 / 对外发送）必须经过人工确认节点。</text>
+  </g>
+
+  <g id="footer">
+    <text x="64" y="690" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#9CA3AF">参考：WEF《AI Agents in Action》(2025)、arXiv 2601.01743、一线团队公开复盘</text>
+    <text x="1216" y="690" text-anchor="end" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#9CA3AF">05 / 08</text>
+  </g>
+</svg>
+</div>
+  <div class="slide" data-note="敢不敢把智能体放出去，取决于四道护栏。第一是评测集先行：上线前先攒三十到五十条真实任务，包含失败样例，既看结果也看执行轨迹。第二是权限最小化：按只读、建议、确认后执行、限定自治逐级放开，凭证由工具层注入，不进入模型上下文。第三是人在回路：不可逆动作必须人工确认，配合幂等键、试运行和沙箱回滚。第四是可观测与灰度：全链路追踪、单步回放，按百分之一、百分之十、全量的节奏放量。一句话：没有评测不上线，没有回滚不放权。来看几个真实的样本。"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+  <g id="bg">
+    <rect x="0" y="0" width="1280" height="720" fill="#F4F6F9"/>
+  </g>
+
+  <g id="decor-rail">
+    <rect x="40" y="56" width="4" height="608" fill="#00A86B"/>
+  </g>
+
+  <g id="header">
+    <text x="64" y="92" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="36" font-weight="700" fill="#0066CC">工程护栏：让 Agent 敢放出去</text>
+    <text x="1216" y="94" text-anchor="end" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" fill="#333333" fill-opacity="0.65">评测、权限、人在回路、可观测——四道护栏缺一不可</text>
+    <line x1="64" y1="112" x2="1216" y2="112" stroke="#0066CC" stroke-width="2"/>
+    <rect x="64" y="110" width="72" height="4" fill="#00A86B"/>
+  </g>
+
+  <g id="guardrail-01">
+    <rect x="64" y="166" width="44" height="44" fill="#0066CC"/>
+    <text x="86" y="196" text-anchor="middle" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#FFFFFF">01</text>
+    <line x1="108" y1="188" x2="124" y2="188" stroke="#00A86B" stroke-width="2"/>
+    <rect x="124" y="156" width="604" height="108" fill="#FFFFFF"/>
+    <rect x="124" y="156" width="4" height="108" fill="#0066CC"/>
+    <text x="146" y="192" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="22" font-weight="700" fill="#333333">评测集先行</text>
+    <text x="146" y="222" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" fill="#333333" fill-opacity="0.75">上线前攒 30–50 条真实任务（含失败样例）</text>
+    <text x="146" y="248" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" fill="#333333" fill-opacity="0.75">结果与轨迹双评；固定回归集 + 人工抽检</text>
+  </g>
+
+  <g id="guardrail-02">
+    <rect x="64" y="286" width="44" height="44" fill="#0066CC"/>
+    <text x="86" y="316" text-anchor="middle" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#FFFFFF">02</text>
+    <line x1="108" y1="308" x2="124" y2="308" stroke="#00A86B" stroke-width="2"/>
+    <rect x="124" y="276" width="604" height="108" fill="#FFFFFF"/>
+    <rect x="124" y="276" width="4" height="108" fill="#0066CC"/>
+    <text x="146" y="312" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="22" font-weight="700" fill="#333333">权限最小化</text>
+    <text x="146" y="342" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" fill="#333333" fill-opacity="0.75">只读 → 仅建议 → 确认后执行 → 限定自治</text>
+    <text x="146" y="368" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" fill="#333333" fill-opacity="0.75">凭证由工具层注入，不进模型上下文</text>
+  </g>
+
+  <g id="guardrail-03">
+    <rect x="64" y="406" width="44" height="44" fill="#00A86B"/>
+    <text x="86" y="436" text-anchor="middle" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#FFFFFF">03</text>
+    <line x1="108" y1="428" x2="124" y2="428" stroke="#00A86B" stroke-width="2"/>
+    <rect x="124" y="396" width="604" height="108" fill="#FFFFFF"/>
+    <rect x="124" y="396" width="4" height="108" fill="#00A86B"/>
+    <text x="146" y="432" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="22" font-weight="700" fill="#333333">人在回路</text>
+    <text x="146" y="462" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" fill="#333333" fill-opacity="0.75">不可逆动作必须人工确认；幂等键 + dry-run</text>
+    <text x="146" y="488" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" fill="#333333" fill-opacity="0.75">沙箱隔离与一键回滚，先审后做</text>
+  </g>
+
+  <g id="guardrail-04">
+    <rect x="64" y="526" width="44" height="44" fill="#0A1628"/>
+    <text x="86" y="556" text-anchor="middle" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#FFFFFF">04</text>
+    <line x1="108" y1="548" x2="124" y2="548" stroke="#00A86B" stroke-width="2"/>
+    <rect x="124" y="516" width="604" height="108" fill="#FFFFFF"/>
+    <rect x="124" y="516" width="4" height="108" fill="#0A1628"/>
+    <text x="146" y="552" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="22" font-weight="700" fill="#333333">可观测与灰度</text>
+    <text x="146" y="582" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" fill="#333333" fill-opacity="0.75">全链路 Trace、单步回放；按 1% → 10% → 全量灰度</text>
+    <text x="146" y="608" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" fill="#333333" fill-opacity="0.75">盯成功率、成本、P95 延迟与护栏触发率</text>
+  </g>
+
+  <g id="limits-panel">
+    <rect x="756" y="156" width="460" height="468" fill="#0A1628"/>
+    <rect x="756" y="156" width="460" height="6" fill="#00A86B"/>
+
+    <text x="784" y="198" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#FFFFFF"><tspan fill="#00A86B">▎ </tspan>放行底线</text>
+    <text x="784" y="252" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="28" font-weight="700" fill="#FFFFFF">没有评测，不上线；</text>
+    <text x="784" y="292" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="28" font-weight="700" fill="#FFFFFF">没有回滚，不放权。</text>
+
+    <line x1="784" y1="322" x2="1188" y2="322" stroke="#FFFFFF" stroke-width="1" stroke-opacity="0.18"/>
+
+    <text x="784" y="354" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="16" font-weight="700" fill="#94A3B8">四条硬限制 · 全部写进代码</text>
+    <rect x="784" y="368" width="194" height="40" fill="#0066CC"/>
+    <text x="881" y="395" text-anchor="middle" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#FFFFFF">最大步数</text>
+    <rect x="990" y="368" width="194" height="40" fill="#0066CC"/>
+    <text x="1087" y="395" text-anchor="middle" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#FFFFFF">Token 预算</text>
+    <rect x="784" y="420" width="194" height="40" fill="#0066CC"/>
+    <text x="881" y="447" text-anchor="middle" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#FFFFFF">循环检测</text>
+    <rect x="990" y="420" width="194" height="40" fill="#0066CC"/>
+    <text x="1087" y="447" text-anchor="middle" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#FFFFFF">超时重试</text>
+
+    <text x="784" y="500" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="16" font-weight="700" fill="#94A3B8">写操作五步法</text>
+    <text x="784" y="534" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="16" fill="#FFFFFF">幂等键 → dry-run → <tspan fill="#00A86B" font-weight="700">人工确认</tspan> → 执行 → 审计留痕</text>
+    <text x="784" y="578" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="16" fill="#94A3B8">凭证不进上下文；高危动作可审计、可回滚。</text>
+  </g>
+
+  <g id="footer">
+    <text x="64" y="690" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#9CA3AF">参考：WEF（2025）、腾讯云一线复盘、公开工程实践</text>
+    <text x="1216" y="690" text-anchor="end" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#9CA3AF">06 / 08</text>
+  </g>
+</svg>
+</div>
+  <div class="slide" data-note="三个公开样本，三条可复用的路径。客服一线，Klarna 首月就有三分之二的对话由智能体处理，平均解决时长从十一分钟降到两分钟以内，但二〇二五年它因为长尾质量问题重新招人，提醒我们人工兜底不是可选项。研发效能，GitHub 的研究显示任务完成速度最高提升百分之五十五，云代理在隔离分支里干活，人只负责审查合并。内部支持，Salesforce 在自家支持站点把解决率做到百分之八十四以上，转人工率只有百分之四，先吃自己的狗粮，再用真实对话校准评测集。规律是一致的：智能体处理高频标准任务，人守住审查与长尾。最后，落到行动。"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+  <g id="bg">
+    <rect x="0" y="0" width="1280" height="720" fill="#F4F6F9"/>
+  </g>
+
+  <g id="decor-rail">
+    <rect x="40" y="56" width="4" height="608" fill="#00A86B"/>
+  </g>
+
+  <g id="header">
+    <text x="64" y="92" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="36" font-weight="700" fill="#0066CC">实践样本：三个可复用的落地路径</text>
+    <text x="1216" y="94" text-anchor="end" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" fill="#333333" fill-opacity="0.65">公开数据（含厂商口径），仅作量级参考</text>
+    <line x1="64" y1="112" x2="1216" y2="112" stroke="#0066CC" stroke-width="2"/>
+    <rect x="64" y="110" width="72" height="4" fill="#00A86B"/>
+  </g>
+
+  <g id="case-1">
+    <rect x="64" y="156" width="368" height="480" fill="#0066CC" fill-opacity="0.07"/>
+    <polygon points="64,156 432,156 432,204 412,224 64,224" fill="#0066CC"/>
+    <text x="84" y="184" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="22" font-weight="700" fill="#FFFFFF">客服一线</text>
+    <text x="84" y="210" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="16" fill="#FFFFFF" fill-opacity="0.85">Klarna · Intercom Fin</text>
+
+    <rect x="76" y="236" width="344" height="388" fill="#FFFFFF"/>
+
+    <text x="96" y="276" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="36" font-weight="700" fill="#0066CC">2/3</text>
+    <text x="96" y="298" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="16" fill="#333333" fill-opacity="0.72">客服对话由 AI 处理（Klarna 首月）</text>
+
+    <text x="96" y="334" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="36" font-weight="700" fill="#0066CC">&lt;2 分钟</text>
+    <text x="96" y="356" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="16" fill="#333333" fill-opacity="0.72">平均解决时长（原 11 分钟）</text>
+
+    <text x="96" y="392" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="36" font-weight="700" fill="#0066CC">51%</text>
+    <text x="96" y="414" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="16" fill="#333333" fill-opacity="0.72">Intercom Fin 2 平均解决率</text>
+
+    <line x1="96" y1="430" x2="400" y2="430" stroke="#0066CC" stroke-width="1" stroke-opacity="0.25"/>
+
+    <text x="96" y="454" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#9CA3AF">做法</text>
+    <text x="96" y="480" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" fill="#333333">高频标准问题交给 Agent，</text>
+    <text x="96" y="504" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" fill="#333333">复杂与情绪场景转人工</text>
+
+    <text x="96" y="530" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#9CA3AF">启示</text>
+    <text x="96" y="556" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#333333">长尾质量下滑曾让 Klarna 重新</text>
+    <text x="96" y="582" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#333333">招人：<tspan fill="#0066CC">人工兜底不是可选项</tspan></text>
+  </g>
+
+  <g id="case-2">
+    <rect x="456" y="156" width="368" height="480" fill="#0066CC" fill-opacity="0.07"/>
+    <polygon points="456,156 824,156 824,204 804,224 456,224" fill="#00A86B"/>
+    <text x="476" y="184" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="22" font-weight="700" fill="#FFFFFF">研发效能</text>
+    <text x="476" y="210" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="16" fill="#FFFFFF" fill-opacity="0.85">GitHub Copilot</text>
+
+    <rect x="468" y="236" width="344" height="388" fill="#FFFFFF"/>
+
+    <text x="488" y="276" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="36" font-weight="700" fill="#0066CC">+55%</text>
+    <text x="488" y="298" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="16" fill="#333333" fill-opacity="0.72">任务完成速度最高提升（GitHub）</text>
+
+    <text x="488" y="334" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="36" font-weight="700" fill="#0066CC">59 分钟</text>
+    <text x="488" y="356" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="16" fill="#333333" fill-opacity="0.72">云代理单任务会话上限</text>
+
+    <text x="488" y="392" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="36" font-weight="700" fill="#0066CC">1 分支 / 任务</text>
+    <text x="488" y="414" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="16" fill="#333333" fill-opacity="0.72">单任务单分支，自动提 PR</text>
+
+    <line x1="488" y1="430" x2="792" y2="430" stroke="#0066CC" stroke-width="1" stroke-opacity="0.25"/>
+
+    <text x="488" y="454" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#9CA3AF">做法</text>
+    <text x="488" y="480" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" fill="#333333">Agent 在隔离分支干活，</text>
+    <text x="488" y="504" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" fill="#333333">人只负责审查与合并</text>
+
+    <text x="488" y="530" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#9CA3AF">启示</text>
+    <text x="488" y="556" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#333333">把权限关进沙箱，</text>
+    <text x="488" y="582" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#333333">产出走 <tspan fill="#0066CC">PR 审查</tspan></text>
+  </g>
+
+  <g id="case-3">
+    <rect x="848" y="156" width="368" height="480" fill="#0066CC" fill-opacity="0.07"/>
+    <polygon points="848,156 1216,156 1216,204 1196,224 848,224" fill="#0A1628"/>
+    <text x="868" y="184" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="22" font-weight="700" fill="#FFFFFF">内部支持</text>
+    <text x="868" y="210" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="16" fill="#FFFFFF" fill-opacity="0.85">Salesforce Agentforce</text>
+
+    <rect x="860" y="236" width="344" height="388" fill="#FFFFFF"/>
+
+    <text x="880" y="276" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="36" font-weight="700" fill="#0066CC">84%+</text>
+    <text x="880" y="298" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="16" fill="#333333" fill-opacity="0.72">案例解决率（自家支持站点）</text>
+
+    <text x="880" y="334" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="36" font-weight="700" fill="#0066CC">4%</text>
+    <text x="880" y="356" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="16" fill="#333333" fill-opacity="0.72">转人工率</text>
+
+    <text x="880" y="392" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="36" font-weight="700" fill="#0066CC">200 万+</text>
+    <text x="880" y="414" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="16" fill="#333333" fill-opacity="0.72">累计处理对话（2026 年初）</text>
+
+    <line x1="880" y1="430" x2="1184" y2="430" stroke="#0066CC" stroke-width="1" stroke-opacity="0.25"/>
+
+    <text x="880" y="454" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#9CA3AF">做法</text>
+    <text x="880" y="480" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" fill="#333333">先在自家支持站点跑通，</text>
+    <text x="880" y="504" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" fill="#333333">再对外复用</text>
+
+    <text x="880" y="530" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#9CA3AF">启示</text>
+    <text x="880" y="556" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#333333">先吃自己的狗粮，</text>
+    <text x="880" y="582" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#333333">用真实对话<tspan fill="#0066CC">校准评测集</tspan></text>
+  </g>
+
+  <g id="footer">
+    <text x="64" y="690" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#9CA3AF">案例数据：OpenAI、Intercom、GitHub、Salesforce 公开资料（2024–2026）；厂商口径仅作量级参考</text>
+    <text x="1216" y="690" text-anchor="end" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#9CA3AF">07 / 08</text>
+  </g>
+</svg>
+</div>
+  <div class="slide" data-note="总结成一句话：AI Agent 的胜负手，不在模型，而在场景、流程与护栏。九十天，跑通一个闭环就够了。前三十天，选一个高价值、可容错、数据齐的场景，先写清楚什么算做完；中间三十天，用三十到五十条真实任务建评测集，先用工作流再用自主循环，把两三个工具接进来；最后三十天，给不可逆动作加上人工确认和回滚，按百分之一、百分之十、全量灰度放量。没有评测不上线，没有回滚不放权。谢谢大家。"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+  <defs>
+    <linearGradient id="darkBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0A1628"/>
+      <stop offset="100%" stop-color="#1A2A4A"/>
+    </linearGradient>
+    <linearGradient id="decoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0066CC"/>
+      <stop offset="100%" stop-color="#00A86B"/>
+    </linearGradient>
+  </defs>
+
+  <g id="bg">
+    <rect x="0" y="0" width="1280" height="720" fill="url(#darkBg)"/>
+    <line x1="0" y1="90" x2="1280" y2="90" stroke="#FFFFFF" stroke-width="1" stroke-opacity="0.05"/>
+    <line x1="0" y1="630" x2="1280" y2="630" stroke="#FFFFFF" stroke-width="1" stroke-opacity="0.05"/>
+  </g>
+
+  <g id="decor-shapes">
+    <polygon points="0,0 300,0 180,360 300,720 0,720" fill="url(#decoGrad)" fill-opacity="0.14"/>
+    <polygon points="300,0 470,0 366,214" fill="url(#decoGrad)" fill-opacity="0.09"/>
+    <polygon points="180,360 366,214 310,474" fill="#0066CC" fill-opacity="0.12"/>
+    <polygon points="310,474 396,720 300,720" fill="#00A86B" fill-opacity="0.10"/>
+    <polygon points="366,214 470,0 420,360 470,720 396,720 310,474" fill="none" stroke="#00A86B" stroke-width="1.5" stroke-opacity="0.26"/>
+    <polygon points="1280,720 1080,720 1280,540" fill="#00A86B" fill-opacity="0.08"/>
+    <polygon points="1280,720 1180,720 1280,630" fill="#0066CC" fill-opacity="0.10"/>
+    <rect x="52" y="628" width="16" height="16" fill="#00A86B" fill-opacity="0.85"/>
+    <rect x="76" y="628" width="16" height="16" fill="#0066CC" fill-opacity="0.85"/>
+    <rect x="100" y="628" width="16" height="16" fill="#FFFFFF" fill-opacity="0.35"/>
+    <rect x="124" y="628" width="16" height="16" fill="none" stroke="#00A86B" stroke-width="1.5" stroke-opacity="0.70"/>
+  </g>
+
+  <g id="summary-headline">
+    <text x="640" y="118" text-anchor="middle" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#00A86B" letter-spacing="2">▎ 行动路线 · 90 天跑通一个闭环</text>
+    <text x="640" y="212" text-anchor="middle" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="52" font-weight="700" fill="#FFFFFF">AI Agent 的胜负手，不在模型，</text>
+    <text x="640" y="282" text-anchor="middle" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="52" font-weight="700" fill="#FFFFFF">而在<tspan fill="#00A86B">场景、流程与护栏</tspan>。</text>
+    <rect x="608" y="312" width="64" height="4" fill="#00A86B"/>
+  </g>
+
+  <g id="action-items">
+    <text x="640" y="376" text-anchor="middle" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="22" fill="#FFFFFF"><tspan fill="#00A86B">▎ </tspan>选 <tspan fill="#00A86B" font-weight="700">1 个</tspan>高价值、可容错、数据齐的场景，先写清「什么算做完」</text>
+    <text x="640" y="416" text-anchor="middle" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="22" fill="#FFFFFF"><tspan fill="#00A86B">▎ </tspan>用 <tspan fill="#00A86B" font-weight="700">30–50 条</tspan>真实任务建评测集——先工作流，后自主</text>
+    <text x="640" y="456" text-anchor="middle" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="22" fill="#FFFFFF"><tspan fill="#00A86B">▎ </tspan>给不可逆动作加人工确认与回滚，按 <tspan fill="#00A86B" font-weight="700">1% → 10% → 全量</tspan>灰度</text>
+  </g>
+
+  <g id="cadence-90d">
+    <line x1="300" y1="536" x2="980" y2="536" stroke="#0066CC" stroke-width="2"/>
+    <rect x="334" y="530" width="12" height="12" fill="#00A86B"/>
+    <text x="340" y="518" text-anchor="middle" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#FFFFFF">0–30 天</text>
+    <text x="340" y="566" text-anchor="middle" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="16" fill="#94A3B8">选场景 · 定标准</text>
+
+    <rect x="634" y="530" width="12" height="12" fill="#00A86B"/>
+    <text x="640" y="518" text-anchor="middle" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#FFFFFF">31–60 天</text>
+    <text x="640" y="566" text-anchor="middle" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="16" fill="#94A3B8">搭闭环 · 接工具</text>
+
+    <rect x="934" y="530" width="12" height="12" fill="#00A86B"/>
+    <text x="940" y="518" text-anchor="middle" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#FFFFFF">61–90 天</text>
+    <text x="940" y="566" text-anchor="middle" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="16" fill="#94A3B8">加护栏 · 灰度放量</text>
+  </g>
+
+  <g id="footer">
+    <text x="640" y="646" text-anchor="middle" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#94A3B8">来源：McKinsey · Gartner · Deloitte · WEF · 公开实践案例 ｜ 2026.12</text>
+    <text x="1216" y="690" text-anchor="end" font-family="Microsoft YaHei, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#94A3B8">08 / 08</text>
+  </g>
+</svg>
+</div>
+</div></div>
+<div id="arrows">
+  <button class="btn ghost" id="prev" aria-label="上一页">&#8593;</button>
+  <button class="btn ghost" id="next" aria-label="下一页">&#8595;</button>
+</div>
+<div id="hud">
+  <span id="counter"></span>
+  <button class="btn ghost" id="toggle-notes">备注</button>
+  <a class="btn" href="./slides.pptx" download>下载 PPTX</a>
+</div>
+<div id="notes"></div>
+<script>
+const slides = [...document.querySelectorAll('.slide')];
+const notes = ["大家好，今天分享的主题是 AI Agent 落地实践。过去一年，几乎所有团队都在谈智能体，但真正走到生产、跑出可衡量回报的仍然是少数。这八页内容不讲概念科普，而是把从试点到生产这段路拆开来看：怎么选场景、怎么搭架构、怎么加护栏，最后给出一个九十天可以执行的动作清单。我们开始。", "先看现实。麦肯锡今年的调研显示，将近九成的组织已经在至少一个职能里用上了人工智能，但真正在任一职能里把智能体规模化的公司不到一成。这中间掉队的部分，就是所谓的试点陷阱：试验很多，规模化很少。Gartner 预测，到二〇二七年底，超过四成的智能体项目会被取消；MIT 的研究也发现，绝大多数生成式人工智能试点没有带来可衡量的损益影响。问题出在哪里？不是模型不够聪明，而是场景没选对、流程没重构、护栏没搭好。这就是接下来几页要逐个回答的问题。", "在谈怎么做之前，先把边界认清楚。会回答问题的是聊天机器人，能执行动作、读取反馈、再调整下一步的，才叫 AI Agent。拆开来看，它由四部分组成：模型负责决策，工具是它的手脚，记忆提供上下文，而最关键的是那个执行、反馈、再调整的循环。也正因为如此，同样是问答，人去做和 Agent 去做是两回事。这里还有一个原则：能用工作流解决的，不要升级成自主循环；自主度从只读观察、仅建议、确认后执行，到限定范围内全自主，应当一级一级往上走。那么具体该从哪里入手？答案是选场景。", "选场景，先摘低垂的果实。这张矩阵的两个轴，一个是业务价值，一个是落地可行性。右上角是优先落地：一线客服问答、研发代码助手、内部知识检索，流程清晰、数据充分、错误可承受。左上角价值高但难落地，适合小步试点攻坚；右下角价值不大但容易做，可以顺手提效；左下角，为智能体而智能体的演示项目，建议先放一放。判断一个场景能不能做，只问三个问题：流程是否清晰，数据是否充分，错误是否可承受。麦肯锡的建议也很直接：把八成资源投向十到二十个高价值场景。场景选定之后，下一步就是架构。", "这一页是一个可控优先的参考架构，分四层。最上面是交互层，对话入口、任务台和人工接管；第二层是编排层，负责规划路由、用状态机和有向无环图把关键控制流写进代码，并处理工具选择、重试和上下文裁剪；第三层是工具与数据层，业务接口、MCP 服务、知识库和数据库都在这里；最下面是治理与观测层，权限、审计、评测和全链路追踪。有一条底线请记住：付款、删除、对外发送这类不可逆操作，必须经过人工确认节点。多数跑通的生产系统，最后都收敛成一个编排者加两三个专职的执行单元。架构有了，还需要工程护栏。", "敢不敢把智能体放出去，取决于四道护栏。第一是评测集先行：上线前先攒三十到五十条真实任务，包含失败样例，既看结果也看执行轨迹。第二是权限最小化：按只读、建议、确认后执行、限定自治逐级放开，凭证由工具层注入，不进入模型上下文。第三是人在回路：不可逆动作必须人工确认，配合幂等键、试运行和沙箱回滚。第四是可观测与灰度：全链路追踪、单步回放，按百分之一、百分之十、全量的节奏放量。一句话：没有评测不上线，没有回滚不放权。来看几个真实的样本。", "三个公开样本，三条可复用的路径。客服一线，Klarna 首月就有三分之二的对话由智能体处理，平均解决时长从十一分钟降到两分钟以内，但二〇二五年它因为长尾质量问题重新招人，提醒我们人工兜底不是可选项。研发效能，GitHub 的研究显示任务完成速度最高提升百分之五十五，云代理在隔离分支里干活，人只负责审查合并。内部支持，Salesforce 在自家支持站点把解决率做到百分之八十四以上，转人工率只有百分之四，先吃自己的狗粮，再用真实对话校准评测集。规律是一致的：智能体处理高频标准任务，人守住审查与长尾。最后，落到行动。", "总结成一句话：AI Agent 的胜负手，不在模型，而在场景、流程与护栏。九十天，跑通一个闭环就够了。前三十天，选一个高价值、可容错、数据齐的场景，先写清楚什么算做完；中间三十天，用三十到五十条真实任务建评测集，先用工作流再用自主循环，把两三个工具接进来；最后三十天，给不可逆动作加上人工确认和回滚，按百分之一、百分之十、全量灰度放量。没有评测不上线，没有回滚不放权。谢谢大家。"];
+let i = 0;
+const counter = document.getElementById('counter');
+const notesEl = document.getElementById('notes');
+function show(n) {
+  i = (n + slides.length) % slides.length;
+  slides.forEach((s, k) => s.classList.toggle('active', k === i));
+  counter.textContent = String(i + 1).padStart(2, '0') + ' / ' + String(slides.length).padStart(2, '0');
+  notesEl.textContent = notes[i] || '';
+}
+document.getElementById('next').onclick = () => show(i + 1);
+document.getElementById('prev').onclick = () => show(i - 1);
+document.getElementById('toggle-notes').onclick = () => notesEl.classList.toggle('on');
+addEventListener('keydown', e => {
+  if (['ArrowRight','ArrowDown','PageDown',' ','Enter'].includes(e.key)) { e.preventDefault(); show(i+1); }
+  if (['ArrowLeft','ArrowUp','PageUp'].includes(e.key)) { e.preventDefault(); show(i-1); }
+  if (e.key === 'Home') { show(0); }
+  if (e.key === 'End') { show(slides.length - 1); }
+  if (e.key.toLowerCase() === 'n') { notesEl.classList.toggle('on'); }
+});
+let x0 = null;
+addEventListener('touchstart', e => x0 = e.touches[0].clientX, {passive: true});
+addEventListener('touchend', e => {
+  if (x0 === null) return;
+  const dx = e.changedTouches[0].clientX - x0;
+  if (Math.abs(dx) > 40) show(dx < 0 ? i + 1 : i - 1);
+  x0 = null;
+}, {passive: true});
+show(0);
+</script>
+</body>
+</html>
