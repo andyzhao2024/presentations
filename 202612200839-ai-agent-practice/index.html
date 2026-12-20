@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>AI Agent 落地实践</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; margin: 0; background: #0A1628; }
+  body { font-family: 'Inter', 'Microsoft YaHei', -apple-system, 'Segoe UI', sans-serif; }
+  #stage { position: fixed; inset: 0; display: grid; place-items: center; }
+  #card {
+    position: relative; width: min(94vw, 177.78vh); height: min(56.25vw, 94vh);
+    background: #F4F6F9; box-shadow: 0 24px 80px rgba(0,0,0,.55);
+    overflow: hidden;
+  }
+  .slide { position: absolute; inset: 0; opacity: 0; transition: opacity .35s ease; }
+  .slide.active { opacity: 1; }
+  .slide svg { display: block; width: 100%; height: 100%; }
+  #hud {
+    position: fixed; right: 20px; bottom: 16px; display: flex; gap: 10px;
+    align-items: center; z-index: 30;
+  }
+  #counter { color: #94A3B8; font-size: 13px; font-weight: 600; letter-spacing: .08em; }
+  .btn {
+    appearance: none; border: 0; border-radius: 8px; padding: 8px 14px;
+    font-size: 13px; font-weight: 600; text-decoration: none; cursor: pointer;
+    background: #0066CC; color: #fff; box-shadow: 0 10px 26px rgba(0,34,84,.28);
+  }
+  .btn.ghost { background: rgba(255,255,255,.12); color: #E2E8F0; }
+  .btn:hover { filter: brightness(1.08); }
+  #notes {
+    position: fixed; left: 20px; bottom: 16px; max-width: 46ch; padding: 12px 16px;
+    background: rgba(10,22,40,.86); color: #CBD5E1; font-size: 13px; line-height: 1.6;
+    border-left: 3px solid #00A86B; border-radius: 6px; display: none; z-index: 30;
+  }
+  #notes.on { display: block; }
+  #arrows { position: fixed; left: 20px; top: 50%; transform: translateY(-50%);
+    display: flex; flex-direction: column; gap: 10px; z-index: 30; }
+  @media (max-width: 760px) { #arrows { display: none; } #notes { display: none !important; } }
+</style>
+</head>
+<body>
+<div id="stage"><div id="card">
+  <div class="slide" data-note="欢迎来到本次关于企业级人工智能智能体落地实践的专题分享。今天我们将跳过空泛的概念讨论，聚焦一个最现实的问题：如何把实验室里令人惊艳的演示原型，真正打造成稳定可靠、敢于托付给核心业务的生产级智能体系统。"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+  <defs>
+    <linearGradient id="darkBgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0A1628" />
+      <stop offset="100%" stop-color="#1A2A4A" />
+    </linearGradient>
+    <linearGradient id="accentGeoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0066CC" />
+      <stop offset="100%" stop-color="#00A86B" />
+    </linearGradient>
+    <linearGradient id="lineRuleGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0066CC" />
+      <stop offset="100%" stop-color="#00A86B" />
+    </linearGradient>
+  </defs>
+
+  
+  <g id="bg-layer">
+    <rect x="0" y="0" width="1280" height="720" fill="url(#darkBgGrad)" />
+  </g>
+
+  
+  <g id="bg-decor">
+    <polygon points="0,0 330,0 198,360 330,720 0,720" fill="url(#accentGeoGrad)" fill-opacity="0.16" />
+    <polygon points="0,0 240,0 112,280 0,190" fill="#0066CC" fill-opacity="0.18" />
+    <polygon points="0,470 156,360 278,720 0,720" fill="#00A86B" fill-opacity="0.14" />
+    <polygon points="198,360 272,220 272,500" fill="url(#accentGeoGrad)" fill-opacity="0.12" />
+    <polyline points="330,0 198,360 330,720" fill="none" stroke="url(#accentGeoGrad)" stroke-width="2" stroke-opacity="0.55" />
+    <polygon points="1040,0 1280,0 1280,180" fill="url(#accentGeoGrad)" fill-opacity="0.10" />
+    <line x1="380" y1="88" x2="380" y2="632" stroke="#0066CC" stroke-width="1" stroke-opacity="0.30" />
+  </g>
+
+  
+  <g id="cover-tag">
+    <rect x="430" y="182" width="4" height="22" fill="#00A86B" />
+    <text x="448" y="199" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="15" font-weight="700" fill="#00A86B" letter-spacing="2">ENTERPRISE AI ENGINEERING · 2026</text>
+  </g>
+
+  
+  <g id="cover-title">
+    <text x="430" y="286" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="56" font-weight="700" fill="#FFFFFF">AI Agent 落地实践</text>
+    <rect x="430" y="310" width="140" height="4" fill="url(#lineRuleGrad)" />
+  </g>
+
+  
+  <g id="cover-subtitle">
+    <text x="430" y="366" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="24" font-weight="400" fill="#94A3B8">从概念验证到生产级智能体的工程化方法论</text>
+    <text x="430" y="424" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="18" font-weight="400" fill="#FFFFFF">
+      <tspan fill="#00A86B" font-weight="700">▎</tspan> 场景选型矩阵　　<tspan fill="#00A86B" font-weight="700">▎</tspan> 五层工程架构　　<tspan fill="#00A86B" font-weight="700">▎</tspan> 评测与安全护栏
+    </text>
+  </g>
+
+  
+  <g id="cover-cta">
+    <path fill="#0066CC" d="M438,484 H614 A8,8 0 0 1 622,492 V524 A8,8 0 0 1 614,532 H438 A8,8 0 0 1 430,524 V492 A8,8 0 0 1 438,484 Z" />
+    <path fill="#00A86B" d="M432,484 H434 A2,2 0 0 1 436,486 V530 A2,2 0 0 1 434,532 H432 A2,2 0 0 1 430,530 V486 A2,2 0 0 1 432,484 Z" />
+    <text x="530" y="514" text-anchor="middle" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="18" font-weight="700" fill="#FFFFFF">开始探索 →</text>
+  </g>
+
+  
+  <g id="cover-footer">
+    <line x1="430" y1="628" x2="1224" y2="628" stroke="#94A3B8" stroke-width="1" stroke-opacity="0.25" />
+    <text x="430" y="660" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="14" font-weight="400" fill="#94A3B8">企业级智能体落地实战指南 · 工程化落地专题</text>
+    <text x="1224" y="660" text-anchor="end" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="14" font-weight="400" fill="#94A3B8">01 / 08</text>
+  </g>
+</svg></div>
+  <div class="slide" data-note="在进入方法论之前，先看一个行业里非常普遍的现实断层。目前已经有超过百分之八十的企业启动了智能体概念验证，但真正进入核心生产流程并稳定运行的比例不到百分之十五。症结并不在于大模型的智商不够，而在于横亘在面前的三道工程鸿沟：多步推理导致的误差放大、企业内部系统与权限集成割裂，以及缺乏离线评测与线上观测带来的责任黑盒。"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+  <defs>
+    <linearGradient id="darkPanelGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0A1628" />
+      <stop offset="100%" stop-color="#1A2A4A" />
+    </linearGradient>
+    <linearGradient id="accentGeoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0066CC" />
+      <stop offset="100%" stop-color="#00A86B" />
+    </linearGradient>
+  </defs>
+
+  
+  <g id="bg-layer">
+    <rect x="0" y="0" width="1280" height="720" fill="#F4F6F9" />
+    <rect x="56" y="44" width="4" height="632" fill="#00A86B" />
+  </g>
+
+  
+  <g id="p02-header">
+    <text x="84" y="82" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="34" font-weight="700" fill="#0066CC">跨越「演示惊艳、生产受阻」的落地鸿沟</text>
+    <rect x="84" y="102" width="1140" height="2" fill="#0066CC" />
+  </g>
+
+  
+  <g id="kpi-gap-panel">
+    <rect x="84" y="144" width="386" height="488" fill="url(#darkPanelGrad)" />
+    <rect x="84" y="144" width="386" height="5" fill="#00A86B" />
+    <polygon points="320,149 470,149 470,290" fill="url(#accentGeoGrad)" fill-opacity="0.16" />
+    <polygon points="84,540 210,632 84,632" fill="#0066CC" fill-opacity="0.14" />
+
+    <text x="116" y="196" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="14" font-weight="700" fill="#94A3B8" letter-spacing="1.5">PRODUCTION CONVERSION GAP</text>
+
+    <text x="116" y="274" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="52" font-weight="700" fill="#FFFFFF">80%+</text>
+    <text x="116" y="308" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="17" font-weight="400" fill="#94A3B8">企业已启动 Agent 概念验证（PoC）</text>
+
+    
+    <polygon points="116,342 152,342 134,366" fill="#00A86B" />
+    <line x1="168" y1="354" x2="438" y2="354" stroke="#94A3B8" stroke-width="1" stroke-opacity="0.30" />
+
+    <text x="116" y="440" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="52" font-weight="700" fill="#00A86B">&lt;15%</text>
+    <text x="116" y="474" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="17" font-weight="400" fill="#FFFFFF">真正进入核心业务生产流程并稳定运行</text>
+
+    <rect x="116" y="532" width="322" height="66" fill="#0066CC" fill-opacity="0.22" />
+    <rect x="116" y="532" width="4" height="66" fill="#00A86B" />
+    <text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="16" fill="#FFFFFF" font-weight="700" x="134" y="560">核心结论：卡点不在大模型智商，</text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="16" fill="#00A86B" font-weight="700" x="134" y="585">而在确定性工程底座与业务闭环能力。</text></g>
+
+  
+  <g id="insight-lead">
+    <text x="514" y="178" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="22" font-weight="700" fill="#333333">
+      从「能演示的 Demo」到「敢托付的生产系统」，横亘着三道工程鸿沟：
+    </text>
+  </g>
+
+  
+  <g id="bottleneck-1">
+    <text x="514" y="244" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="22" font-weight="700" fill="#0066CC">
+      <tspan fill="#00A86B">▎</tspan> 01 · 确定性缺口与误差放大
+    </text>
+    <text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="19" fill="#333333" font-weight="400" x="538" y="282"><tspan>多步推理误差呈指数级累积：单步 <tspan fill="#0066CC" font-weight="700">95%</tspan> 准确率在 10 步链条后跌至不足</tspan>
+      </text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="19" fill="#333333" font-weight="400" x="538" y="312"><tspan><tspan fill="#0066CC" font-weight="700">60%</tspan>，缺少状态机约束的纯自由规划难以满足企业级稳定性 SLA。</tspan>
+    </text><line x1="514" y1="344" x2="1224" y2="344" stroke="#0066CC" stroke-width="1" stroke-opacity="0.20" />
+  </g>
+
+  
+  <g id="bottleneck-2">
+    <text x="514" y="392" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="22" font-weight="700" fill="#0066CC">
+      <tspan fill="#00A86B">▎</tspan> 02 · 企业系统与权限集成割裂
+    </text>
+    <text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="19" fill="#333333" font-weight="400" x="538" y="430"><tspan>ERP、CRM 与内部工单接口标准不一，叠加细粒度 <tspan fill="#0066CC" font-weight="700">RBAC 权限隔离</tspan> 缺失，</tspan>
+      </text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="19" fill="#333333" font-weight="400" x="538" y="460">导致 Agent 长期停留在「对话问答」，无法真正执行业务写操作。</text><line x1="514" y1="492" x2="1224" y2="492" stroke="#0066CC" stroke-width="1" stroke-opacity="0.20" />
+  </g>
+
+  
+  <g id="bottleneck-3">
+    <text x="514" y="540" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="22" font-weight="700" fill="#0066CC">
+      <tspan fill="#00A86B">▎</tspan> 03 · 评估盲区与不可观测黑盒
+    </text>
+    <text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="19" fill="#333333" font-weight="400" x="538" y="578"><tspan>缺少 <tspan fill="#0066CC" font-weight="700">离线黄金评测集</tspan> 与线上轨迹全量 Trace，Prompt 改动易引发隐性回归，</tspan>
+      </text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="19" fill="#333333" font-weight="400" x="538" y="608">异常无法快速定位与回滚，业务负责人不敢为智能体决策担责。</text></g>
+
+  
+  <g id="p02-footer">
+    <text x="84" y="684" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="13" font-weight="400" fill="#9CA3AF">AI Agent 落地实践 · 现状洞察（注：行业调研综合区间估算）</text>
+    <text x="1224" y="684" text-anchor="end" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="13" font-weight="400" fill="#9CA3AF">02 / 08</text>
+  </g>
+</svg></div>
+  <div class="slide" data-note="既然落地卡点在工程和闭环，那么第一步必须选对切入点。经验表明，首期场景选型决定了百分之六十的成败。我们用业务价值与任务闭环度构建四象限矩阵，首期应当果断避开边界模糊的开放式决策，也不要用昂贵的大模型去替代传统脚本，而是集中火力攻坚右上角的黄金切入区，比如客服复杂工单闭环、运维告警根因排障和财务合规初审，用高频可回滚的场景快速跑出可量化回报。"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+  <defs>
+    <linearGradient id="darkQuadGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0A1628" />
+      <stop offset="100%" stop-color="#1A2A4A" />
+    </linearGradient>
+    <linearGradient id="accentGeoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0066CC" />
+      <stop offset="100%" stop-color="#00A86B" />
+    </linearGradient>
+  </defs>
+
+  
+  <g id="bg-layer">
+    <rect x="0" y="0" width="1280" height="720" fill="#F4F6F9" />
+    <rect x="56" y="44" width="4" height="632" fill="#00A86B" />
+  </g>
+
+  
+  <g id="p03-header">
+    <text x="84" y="82" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="34" font-weight="700" fill="#0066CC">选对切入点：优先攻坚「高频、可闭环、容错可控」场景</text>
+    <rect x="84" y="102" width="1140" height="2" fill="#0066CC" />
+    <text x="84" y="132" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="17" font-weight="400" fill="#333333">
+      首期场景选型决定 <tspan fill="#0066CC" font-weight="700">60%</tspan> 落地成败：沿「业务价值 × 流程闭环度」四象限精准锁定高确定性突破口。
+    </text>
+  </g>
+
+  
+  <g id="matrix-axes-decor">
+    
+    <line x1="124" y1="552" x2="124" y2="156" stroke="#0066CC" stroke-width="2" />
+    <polygon points="124,148 118,162 130,162" fill="#0066CC" />
+    <text x="104" y="354" text-anchor="middle" transform="rotate(-90, 104, 354)" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="14" font-weight="700" fill="#0066CC">业务价值与人力成本密度</text>
+
+    
+    <line x1="124" y1="552" x2="1216" y2="552" stroke="#0066CC" stroke-width="2" />
+    <polygon points="1224,552 1210,546 1210,558" fill="#0066CC" />
+    <text x="1224" y="574" text-anchor="end" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="14" font-weight="700" fill="#0066CC">任务闭环度与规则清晰度 →</text>
+  </g>
+
+  
+  <g id="quad-copilot">
+    <rect x="138" y="158" width="534" height="182" fill="#0066CC" fill-opacity="0.06" stroke="#0066CC" stroke-width="1" stroke-opacity="0.28" />
+    <rect x="138" y="158" width="534" height="4" fill="#0066CC" />
+    <text x="160" y="198" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="20" font-weight="700" fill="#0066CC">副驾提效区 · Copilot 模式</text>
+    <rect x="562" y="176" width="90" height="28" fill="#0066CC" fill-opacity="0.14" />
+    <text x="607" y="195" text-anchor="middle" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="13" font-weight="700" fill="#0066CC">人机协同</text>
+
+    <text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="17" fill="#333333" font-weight="400" x="160" y="242"><tspan><tspan fill="#00A86B" font-weight="700">▎</tspan> 典型：研发代码辅助、架构评审、大客户销售方案生成</tspan>
+      </text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="17" fill="#333333" font-weight="400" x="160" y="276"><tspan><tspan fill="#00A86B" font-weight="700">▎</tspan> 策略：采用 <tspan fill="#0066CC" font-weight="700">Human-in-the-Loop</tspan>，AI 生成草稿、人工审核</tspan>
+      </text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="17" fill="#333333" font-weight="400" x="160" y="310"><tspan><tspan fill="#00A86B" font-weight="700">▎</tspan> 定位：高价值低闭环，快速建立团队信心与数据飞轮</tspan>
+    </text></g>
+
+  
+  <g id="quad-golden">
+    <rect x="690" y="158" width="534" height="182" fill="url(#darkQuadGrad)" />
+    <rect x="690" y="158" width="534" height="5" fill="#00A86B" />
+    <polygon points="1104,163 1224,163 1224,265" fill="url(#accentGeoGrad)" fill-opacity="0.16" />
+
+    <text x="712" y="198" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="20" font-weight="700" fill="#00A86B">黄金切入区 · 首期优先攻坚</text>
+    <rect x="1110" y="176" width="94" height="28" fill="#00A86B" />
+    <text x="1157" y="195" text-anchor="middle" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">ROI 最高</text>
+
+    <text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="17" fill="#FFFFFF" font-weight="400" x="712" y="242"><tspan><tspan fill="#00A86B" font-weight="700">▎</tspan> 典型：客服工单闭环、运维告警自动排障、财务合规初审</tspan>
+      </text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="17" fill="#FFFFFF" font-weight="400" x="712" y="276"><tspan><tspan fill="#00A86B" font-weight="700">▎</tspan> 策略：接口标准明确、验收指标客观，适合 <tspan fill="#00A86B" font-weight="700">端到端自动化</tspan></tspan>
+      </text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="17" fill="#FFFFFF" font-weight="400" x="712" y="310"><tspan><tspan fill="#00A86B" font-weight="700">▎</tspan> 定位：高价值高闭环，4–8 周即可跑通可量化降本增效</tspan>
+    </text></g>
+
+  
+  <g id="quad-avoid">
+    <rect x="138" y="356" width="534" height="182" fill="#0A1628" fill-opacity="0.04" stroke="#9CA3AF" stroke-width="1" stroke-opacity="0.45" />
+    <rect x="138" y="356" width="534" height="4" fill="#9CA3AF" />
+    <text x="160" y="396" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="20" font-weight="700" fill="#333333">坚决规避区 · 暂不投入</text>
+    <text x="652" y="394" text-anchor="end" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="13" font-weight="700" fill="#9CA3AF">高风险 · 低确定性</text>
+
+    <text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="17" fill="#333333" font-weight="400" x="160" y="440"><tspan><tspan fill="#00A86B" font-weight="700">▎</tspan> 典型：边界模糊的开放式战略决策、无明确标准的创意探索</tspan>
+      </text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="17" fill="#333333" font-weight="400" x="160" y="474"><tspan><tspan fill="#00A86B" font-weight="700">▎</tspan> 策略：极易陷入幻觉频发与业务零信任陷阱，首期果断砍掉</tspan>
+      </text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="17" fill="#333333" font-weight="400" x="160" y="508"><tspan><tspan fill="#00A86B" font-weight="700">▎</tspan> 警示：切忌为「展示 AI 能力」强行上马复杂多跳自治</tspan>
+    </text></g>
+
+  
+  <g id="quad-rpa">
+    <rect x="690" y="356" width="534" height="182" fill="#00A86B" fill-opacity="0.06" stroke="#00A86B" stroke-width="1" stroke-opacity="0.30" />
+    <rect x="690" y="356" width="534" height="4" fill="#00A86B" />
+    <text x="712" y="396" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="20" font-weight="700" fill="#00A86B">工具替代区 · 传统工程优先</text>
+    <text x="1204" y="394" text-anchor="end" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="13" font-weight="700" fill="#00A86B">无需大模型</text>
+
+    <text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="17" fill="#333333" font-weight="400" x="712" y="440"><tspan><tspan fill="#00A86B" font-weight="700">▎</tspan> 典型：固定格式报表抓取、定时数据同步、确定性字段校验</tspan>
+      </text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="17" fill="#333333" font-weight="400" x="712" y="474"><tspan><tspan fill="#00A86B" font-weight="700">▎</tspan> 策略：优先使用 <tspan fill="#0066CC" font-weight="700">传统脚本 / RPA</tspan>，兼顾 100% 确定性与零 Token 成本</tspan>
+      </text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="17" fill="#333333" font-weight="400" x="712" y="508"><tspan><tspan fill="#00A86B" font-weight="700">▎</tspan> 原则：能用确定性代码解决的环节，绝不交给 LLM 推理</tspan>
+    </text></g>
+
+  
+  <g id="selection-rule">
+    <rect x="84" y="594" width="1140" height="54" fill="#0066CC" fill-opacity="0.08" />
+    <rect x="84" y="594" width="4" height="54" fill="#0066CC" />
+    <text x="106" y="627" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="17" font-weight="400" fill="#333333">
+      <tspan fill="#00A86B" font-weight="700">▎</tspan> <tspan fill="#0066CC" font-weight="700">准入铁律：</tspan>首期试点应同时满足「日均频次 ≥ 100 次」「具备 API 执行闭环」「单次失误可人工回滚」三大门槛。
+    </text>
+  </g>
+
+  
+  <g id="p03-footer">
+    <text x="84" y="684" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="13" font-weight="400" fill="#9CA3AF">AI Agent 落地实践 · 场景选型矩阵</text>
+    <text x="1224" y="684" text-anchor="end" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="13" font-weight="400" fill="#9CA3AF">03 / 08</text>
+  </g>
+</svg></div>
+  <div class="slide" data-note="选定场景之后，我们需要用严谨的软件工程架构来承载智能体。一个生产级智能体绝对不是一个大模型加上一段长提示词，而是自上而下清晰解耦的五层架构。最上层用确定性状态机掌控业务主干，只在动态分支引入智能体规划；中间通过规划记忆层与标准化的模型上下文协议网关统一鉴权和沙箱隔离；底层则借助大小模型分级路由将推理成本压降百分之五十以上，并把全链路追踪与安全限流下沉到统一底座。"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+  <defs>
+    <linearGradient id="darkBaseGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0A1628" />
+      <stop offset="100%" stop-color="#1A2A4A" />
+    </linearGradient>
+  </defs>
+
+  
+  <g id="bg-layer">
+    <rect x="0" y="0" width="1280" height="720" fill="#F4F6F9" />
+    <rect x="56" y="44" width="4" height="632" fill="#00A86B" />
+  </g>
+
+  
+  <g id="p04-header">
+    <text x="84" y="82" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="34" font-weight="700" fill="#0066CC">生产级 AI Agent 五层工程架构</text>
+    <rect x="84" y="102" width="1140" height="2" fill="#0066CC" />
+    <text x="84" y="132" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="17" font-weight="400" fill="#333333">
+      可靠的智能体不是「单模型 + 长 Prompt」，而是 <tspan fill="#0066CC" font-weight="700">分层解耦、确定性与自治边界清晰</tspan> 的软件系统。
+    </text>
+  </g>
+
+  
+  <g id="layer-5-orchestration">
+    <rect x="84" y="156" width="708" height="82" fill="#0066CC" fill-opacity="0.08" stroke="#0066CC" stroke-width="1" stroke-opacity="0.28" />
+    <rect x="84" y="156" width="84" height="82" fill="#0066CC" />
+    <text x="126" y="194" text-anchor="middle" font-family="Consolas, 'Courier New', monospace" font-size="22" font-weight="700" fill="#FFFFFF">L5</text>
+    <text x="126" y="218" text-anchor="middle" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="13" font-weight="400" fill="#FFFFFF">编排层</text>
+
+    <text x="188" y="188" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="20" font-weight="700" fill="#0066CC">交互与混合编排层（Workflow + Agent）</text>
+    <text x="188" y="220" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="16" font-weight="400" fill="#333333">
+      <tspan fill="#00A86B" font-weight="700">▎</tspan> 状态机掌控确定性主干流程，仅在动态分支节点授权 Agent 自主决策
+    </text>
+  </g>
+
+  
+  <g id="arch-connectors-decor">
+    <polygon points="438,242 430,250 446,250" fill="#0066CC" fill-opacity="0.65" />
+    <polygon points="438,342 430,350 446,350" fill="#00A86B" fill-opacity="0.65" />
+    <polygon points="438,442 430,450 446,450" fill="#0066CC" fill-opacity="0.65" />
+    <polygon points="438,542 430,550 446,550" fill="#00A86B" fill-opacity="0.65" />
+  </g>
+
+  
+  <g id="layer-4-planning">
+    <rect x="84" y="256" width="708" height="82" fill="#00A86B" fill-opacity="0.07" stroke="#00A86B" stroke-width="1" stroke-opacity="0.30" />
+    <rect x="84" y="256" width="84" height="82" fill="#00A86B" />
+    <text x="126" y="294" text-anchor="middle" font-family="Consolas, 'Courier New', monospace" font-size="22" font-weight="700" fill="#FFFFFF">L4</text>
+    <text x="126" y="318" text-anchor="middle" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="13" font-weight="400" fill="#FFFFFF">规划层</text>
+
+    <text x="188" y="288" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="20" font-weight="700" fill="#00A86B">规划推理与分层记忆层</text>
+    <text x="188" y="320" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="16" font-weight="400" fill="#333333">
+      <tspan fill="#00A86B" font-weight="700">▎</tspan> 任务拆解、自我反思重试，隔离短期会话上下文与长期业务 SOP 记忆
+    </text>
+  </g>
+
+  
+  <g id="layer-3-tools">
+    <rect x="84" y="356" width="708" height="82" fill="#0066CC" fill-opacity="0.08" stroke="#0066CC" stroke-width="1" stroke-opacity="0.28" />
+    <rect x="84" y="356" width="84" height="82" fill="#0066CC" />
+    <text x="126" y="394" text-anchor="middle" font-family="Consolas, 'Courier New', monospace" font-size="22" font-weight="700" fill="#FFFFFF">L3</text>
+    <text x="126" y="418" text-anchor="middle" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="13" font-weight="400" fill="#FFFFFF">协议层</text>
+
+    <text x="188" y="388" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="20" font-weight="700" fill="#0066CC">工具网关与标准协议层（MCP / Function Call）</text>
+    <text x="188" y="420" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="16" font-weight="400" fill="#333333">
+      <tspan fill="#00A86B" font-weight="700">▎</tspan> 标准化工具注册中心，统一执行 RBAC 鉴权、超时熔断与沙箱隔离
+    </text>
+  </g>
+
+  
+  <g id="layer-2-router">
+    <rect x="84" y="456" width="708" height="82" fill="#00A86B" fill-opacity="0.07" stroke="#00A86B" stroke-width="1" stroke-opacity="0.30" />
+    <rect x="84" y="456" width="84" height="82" fill="#00A86B" />
+    <text x="126" y="494" text-anchor="middle" font-family="Consolas, 'Courier New', monospace" font-size="22" font-weight="700" fill="#FFFFFF">L2</text>
+    <text x="126" y="518" text-anchor="middle" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="13" font-weight="400" fill="#FFFFFF">路由层</text>
+
+    <text x="188" y="488" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="20" font-weight="700" fill="#00A86B">多模型智能路由与缓存层</text>
+    <text x="188" y="520" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="16" font-weight="400" fill="#333333">
+      <tspan fill="#00A86B" font-weight="700">▎</tspan> 强推理模型做复杂规划，轻量模型做分类提取，综合推理成本降 <tspan fill="#0066CC" font-weight="700">50%+</tspan>
+    </text>
+  </g>
+
+  
+  <g id="layer-1-foundation">
+    <rect x="84" y="556" width="708" height="86" fill="url(#darkBaseGrad)" />
+    <rect x="84" y="556" width="84" height="86" fill="#00A86B" />
+    <text x="126" y="596" text-anchor="middle" font-family="Consolas, 'Courier New', monospace" font-size="22" font-weight="700" fill="#FFFFFF">L1</text>
+    <text x="126" y="620" text-anchor="middle" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="13" font-weight="400" fill="#FFFFFF">底座层</text>
+
+    <text x="188" y="590" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="20" font-weight="700" fill="#FFFFFF">安全治理与全链路可观测底座</text>
+    <text x="188" y="622" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="16" font-weight="400" fill="#94A3B8">
+      <tspan fill="#00A86B" font-weight="700">▎</tspan> 轨迹 Trace 审计 · Prompt 注入拦截 · Token 预算熔断 · 一键版本回滚
+    </text>
+  </g>
+
+  
+  <g id="arch-principles">
+    <line x1="816" y1="156" x2="816" y2="642" stroke="#0066CC" stroke-width="1" stroke-opacity="0.25" />
+    <text x="840" y="182" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="22" font-weight="700" fill="#0066CC">架构落地四项铁律</text>
+    <rect x="840" y="194" width="64" height="3" fill="#00A86B" />
+
+    
+    <text x="840" y="236" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="18" font-weight="700" fill="#333333">
+      <tspan fill="#00A86B">▎</tspan> 确定性主干优先
+    </text>
+    <text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="16" fill="#333333" font-weight="400" x="860" y="264">固定流程用代码状态机兜底，把 LLM</text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="16" fill="#333333" font-weight="400" x="860" y="288">留给真正需要语义泛化的动态环节。</text><line x1="840" y1="312" x2="1224" y2="312" stroke="#9CA3AF" stroke-width="1" stroke-opacity="0.35" />
+
+    
+    <text x="840" y="346" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="18" font-weight="700" fill="#333333">
+      <tspan fill="#00A86B">▎</tspan> 协议标准化解耦
+    </text>
+    <text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="16" fill="#333333" font-weight="400" x="860" y="374"><tspan>以 <tspan fill="#0066CC" font-weight="700">MCP</tspan> 统一接口契约与权限治理，</tspan>
+      </text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="16" fill="#333333" font-weight="400" x="860" y="398">切换底座模型无需重写业务工具。</text><line x1="840" y1="422" x2="1224" y2="422" stroke="#9CA3AF" stroke-width="1" stroke-opacity="0.35" />
+
+    
+    <text x="840" y="456" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="18" font-weight="700" fill="#333333">
+      <tspan fill="#00A86B">▎</tspan> 分级路由控成本
+    </text>
+    <text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="16" fill="#333333" font-weight="400" x="860" y="484">按任务复杂度动态分流大小模型，</text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="16" fill="#333333" font-weight="400" x="860" y="508">叠加提示词缓存将 P95 延迟压降一半。</text><line x1="840" y1="532" x2="1224" y2="532" stroke="#9CA3AF" stroke-width="1" stroke-opacity="0.35" />
+
+    
+    <text x="840" y="566" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="18" font-weight="700" fill="#333333">
+      <tspan fill="#00A86B">▎</tspan> 治理能力下沉底座
+    </text>
+    <text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="16" fill="#333333" font-weight="400" x="860" y="594">鉴权、审计、限流在平台层统一拦截，</text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="16" fill="#333333" font-weight="400" x="860" y="618">避免每个业务团队重复造安全轮子。</text></g>
+
+  
+  <g id="p04-footer">
+    <text x="84" y="684" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="13" font-weight="400" fill="#9CA3AF">AI Agent 落地实践 · 五层架构设计</text>
+    <text x="1224" y="684" text-anchor="end" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="13" font-weight="400" fill="#9CA3AF">04 / 08</text>
+  </g>
+</svg></div>
+  <div class="slide" data-note="当各家底座大模型能力日益趋同，决定最终生产表现差距的百分之八十在于三项核心工程实践。首先是上下文工程，按需动态注入关键状态并滚动压缩摘要，能将无效输入压降百分之四十以上。其次是工具契约设计，面向模型重写清晰的接口说明，对所有写操作强制幂等并返回可恢复的纠错提示，让工具参数准确率稳定在百分之九十八以上。最后是分层记忆管理，把短期工作记忆、企业知识记忆与历史成功经验清晰隔离，确保多轮任务持续连贯。"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+  <defs>
+    <linearGradient id="darkRibbonGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0A1628" />
+      <stop offset="100%" stop-color="#1A2A4A" />
+    </linearGradient>
+  </defs>
+
+  
+  <g id="bg-layer">
+    <rect x="0" y="0" width="1280" height="720" fill="#F4F6F9" />
+    <rect x="56" y="44" width="4" height="632" fill="#00A86B" />
+  </g>
+
+  
+  <g id="p05-header">
+    <text x="84" y="82" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="34" font-weight="700" fill="#0066CC">决定上限的三驾马车：上下文、工具契约与分层记忆</text>
+    <rect x="84" y="102" width="1140" height="2" fill="#0066CC" />
+    <text x="84" y="132" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="17" font-weight="400" fill="#333333">
+      当底座大模型能力趋同，生产级效果差距 <tspan fill="#0066CC" font-weight="700">80%</tspan> 来自上下文工程、工具接口设计与记忆架构。
+    </text>
+  </g>
+
+  
+  <g id="pillar-1-context">
+    <rect x="84" y="156" width="364" height="404" fill="#0066CC" fill-opacity="0.05" stroke="#0066CC" stroke-width="1" stroke-opacity="0.26" />
+    <rect x="84" y="156" width="364" height="76" fill="#0066CC" />
+    <text x="106" y="186" font-family="Consolas, 'Courier New', monospace" font-size="13" font-weight="700" fill="#FFFFFF" fill-opacity="0.80">PILLAR 01 · CONTEXT</text>
+    <text x="106" y="216" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="22" font-weight="700" fill="#FFFFFF">上下文工程</text>
+
+    <text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="17" fill="#333333" font-weight="400" x="106" y="268"><tspan><tspan fill="#00A86B" font-weight="700">▎</tspan> <tspan font-weight="700">按需动态注入</tspan>：仅拼装当前步骤</tspan>
+      </text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="17" fill="#333333" font-weight="400" x="122" y="293">必需的检索片段与任务状态，拒绝</text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="17" fill="#333333" font-weight="400" x="122" y="318">整库倾倒式塞满上下文。</text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="17" fill="#333333" font-weight="400" x="106" y="356"><tspan><tspan fill="#00A86B" font-weight="700">▎</tspan> <tspan font-weight="700">滚动压缩摘要</tspan>：长程对话超过阈</tspan>
+      </text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="17" fill="#333333" font-weight="400" x="122" y="381">值时自动提炼结构化状态，防止中</text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="17" fill="#333333" font-weight="400" x="122" y="406">间注意力迷失。</text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="17" fill="#333333" font-weight="400" x="106" y="444"><tspan><tspan fill="#00A86B" font-weight="700">▎</tspan> <tspan font-weight="700">前缀缓存友好</tspan>：稳定系统指令置</tspan>
+      </text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="17" fill="#333333" font-weight="400" x="122" y="469">顶，动态变量置底，最大化命中。</text><rect x="104" y="502" width="324" height="42" fill="#0066CC" fill-opacity="0.10" />
+    <rect x="104" y="502" width="4" height="42" fill="#0066CC" />
+    <text x="118" y="528" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="14" font-weight="700" fill="#0066CC">避坑：长上下文 ≠ 无限上下文，噪声即幻觉</text>
+  </g>
+
+  
+  <g id="pillar-2-tools">
+    <rect x="472" y="156" width="364" height="404" fill="#0A1628" fill-opacity="0.04" stroke="#0A1628" stroke-width="1" stroke-opacity="0.22" />
+    <rect x="472" y="156" width="364" height="76" fill="#0A1628" />
+    <rect x="472" y="156" width="364" height="4" fill="#00A86B" />
+    <text x="494" y="186" font-family="Consolas, 'Courier New', monospace" font-size="13" font-weight="700" fill="#94A3B8">PILLAR 02 · TOOLS &amp; MCP</text>
+    <text x="494" y="216" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="22" font-weight="700" fill="#FFFFFF">工具契约设计</text>
+
+    <text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="17" fill="#333333" font-weight="400" x="494" y="268"><tspan><tspan fill="#00A86B" font-weight="700">▎</tspan> <tspan font-weight="700">面向模型写 Schema</tspan>：字段命名自</tspan>
+      </text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="17" fill="#333333" font-weight="400" x="510" y="293">解释，明确枚举值与单位约束，单</text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="17" fill="#333333" font-weight="400" x="510" y="318">节点暴露工具控制在 15 个以内。</text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="17" fill="#333333" font-weight="400" x="494" y="356"><tspan><tspan fill="#00A86B" font-weight="700">▎</tspan> <tspan font-weight="700">写操作强制幂等</tspan>：所有变更类接</tspan>
+      </text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="17" fill="#333333" font-weight="400" x="510" y="381">口携带幂等键并支持 Dry-Run 预检，</text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="17" fill="#333333" font-weight="400" x="510" y="406">杜绝重试导致重复扣款或建单。</text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="17" fill="#333333" font-weight="400" x="494" y="444"><tspan><tspan fill="#00A86B" font-weight="700">▎</tspan> <tspan font-weight="700">可恢复错误回传</tspan>：返回明确纠错</tspan>
+      </text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="17" fill="#333333" font-weight="400" x="510" y="469">指引而非裸 500 堆栈，助模型自愈。</text><rect x="492" y="502" width="324" height="42" fill="#0A1628" fill-opacity="0.09" />
+    <rect x="492" y="502" width="4" height="42" fill="#00A86B" />
+    <text x="506" y="528" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="14" font-weight="700" fill="#333333">避坑：切忌直接把百个底层 REST API 裸抛模型</text>
+  </g>
+
+  
+  <g id="pillar-3-memory">
+    <rect x="860" y="156" width="364" height="404" fill="#00A86B" fill-opacity="0.05" stroke="#00A86B" stroke-width="1" stroke-opacity="0.28" />
+    <rect x="860" y="156" width="364" height="76" fill="#00A86B" />
+    <text x="882" y="186" font-family="Consolas, 'Courier New', monospace" font-size="13" font-weight="700" fill="#FFFFFF" fill-opacity="0.85">PILLAR 03 · MEMORY</text>
+    <text x="882" y="216" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="22" font-weight="700" fill="#FFFFFF">分层记忆管理</text>
+
+    <text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="17" fill="#333333" font-weight="400" x="882" y="268"><tspan><tspan fill="#00A86B" font-weight="700">▎</tspan> <tspan font-weight="700">工作记忆（短期）</tspan>：绑定会话线程，</tspan>
+      </text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="17" fill="#333333" font-weight="400" x="898" y="293">持久化中间变量、待审批草稿与步</text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="17" fill="#333333" font-weight="400" x="898" y="318">骤检查点，支持断点续跑。</text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="17" fill="#333333" font-weight="400" x="882" y="356"><tspan><tspan fill="#00A86B" font-weight="700">▎</tspan> <tspan font-weight="700">语义记忆（知识）</tspan>：混合检索企业</tspan>
+      </text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="17" fill="#333333" font-weight="400" x="898" y="381">制度与 SOP，按部门权限与生效</text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="17" fill="#333333" font-weight="400" x="898" y="406">时间双维度过滤。</text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="17" fill="#333333" font-weight="400" x="882" y="444"><tspan><tspan fill="#00A86B" font-weight="700">▎</tspan> <tspan font-weight="700">情景记忆（经验）</tspan>：沉淀历史高分</tspan>
+      </text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="17" fill="#333333" font-weight="400" x="898" y="469">执行轨迹，作为 Few-Shot 持续反哺。</text><rect x="880" y="502" width="324" height="42" fill="#00A86B" fill-opacity="0.12" />
+    <rect x="880" y="502" width="4" height="42" fill="#00A86B" />
+    <text x="894" y="528" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="14" font-weight="700" fill="#00A86B">避坑：记忆必须有 TTL 过期与用户级隔离</text>
+  </g>
+
+  
+  <g id="engineering-kpi-ribbon">
+    <rect x="84" y="582" width="1140" height="68" fill="url(#darkRibbonGrad)" />
+    <rect x="84" y="582" width="4" height="68" fill="#00A86B" />
+
+    
+    <text x="116" y="614" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="22" font-weight="700" fill="#00A86B">40%+</text>
+    <text x="200" y="612" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="15" font-weight="700" fill="#FFFFFF">上下文 Token 压降</text>
+    <text x="200" y="634" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="13" font-weight="400" fill="#94A3B8">按需注入 + 状态压缩摘要</text>
+
+    <line x1="460" y1="596" x2="460" y2="636" stroke="#94A3B8" stroke-width="1" stroke-opacity="0.30" />
+
+    
+    <text x="492" y="614" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="22" font-weight="700" fill="#00A86B">≥98%</text>
+    <text x="582" y="612" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="15" font-weight="700" fill="#FFFFFF">工具参数调用准确率</text>
+    <text x="582" y="634" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="13" font-weight="400" fill="#94A3B8">精简工具集 + 强语义 Schema</text>
+
+    <line x1="848" y1="596" x2="848" y2="636" stroke="#94A3B8" stroke-width="1" stroke-opacity="0.30" />
+
+    
+    <text x="880" y="614" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="22" font-weight="700" fill="#00A86B">90%+</text>
+    <text x="964" y="612" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="15" font-weight="700" fill="#FFFFFF">多轮任务上下文连贯率</text>
+    <text x="964" y="634" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="13" font-weight="400" fill="#94A3B8">工作/语义/情景三层隔离</text>
+  </g>
+
+  
+  <g id="p05-footer">
+    <text x="84" y="684" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="13" font-weight="400" fill="#9CA3AF">AI Agent 落地实践 · 上下文与工具工程</text>
+    <text x="1224" y="684" text-anchor="end" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="13" font-weight="400" fill="#9CA3AF">05 / 08</text>
+  </g>
+</svg></div>
+  <div class="slide" data-note="技术跑通之后，怎么让业务方真正放心上线？答案是建立先评测、后上线、可回滚的信任闭环。在发布流程上，我们构建从离线黄金用例集回归、沙箱仿真压测、线上全链路观测到坏例每周自动回流的进化飞轮。同时在系统层焊死三道安全红线：严格执行最小权限隔离，对资金和删改类高危动作强制人工二次审批，并对输入输出做双层合规校验。只有当端到端完成率达到百分之九十以上、高危越权拦截率达到百分之百时，才允许正式放量。"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+  <defs>
+    <linearGradient id="darkSlaGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0A1628" />
+      <stop offset="100%" stop-color="#1A2A4A" />
+    </linearGradient>
+  </defs>
+
+  
+  <g id="bg-layer">
+    <rect x="0" y="0" width="1280" height="720" fill="#F4F6F9" />
+    <rect x="56" y="44" width="4" height="632" fill="#00A86B" />
+  </g>
+
+  
+  <g id="p06-header">
+    <text x="84" y="82" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="34" font-weight="700" fill="#0066CC">构建「先评测、后上线、可回滚」的信任闭环</text>
+    <rect x="84" y="102" width="1140" height="2" fill="#0066CC" />
+    <text x="84" y="132" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="17" font-weight="400" fill="#333333">
+      没有量化评测与硬性安全护栏，Agent 永远无法通过企业级合规与生产稳定性验收。
+    </text>
+  </g>
+
+  
+  <g id="eval-chevron-pipeline">
+    
+    <polygon points="84,158 340,158 364,224 340,290 84,290" fill="#0066CC" />
+    <text x="106" y="190" font-family="Consolas, 'Courier New', monospace" font-size="13" font-weight="700" fill="#FFFFFF" fill-opacity="0.80">STEP 01</text>
+    <text x="106" y="218" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="20" font-weight="700" fill="#FFFFFF">离线黄金集评测</text>
+    <text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="14" fill="#FFFFFF" font-weight="400" x="106" y="246">沉淀 50–200 条真实用例，</text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="14" fill="#FFFFFF" font-weight="400" x="106" y="268">CI 每次迭代自动回归打分</text><polygon points="354,158 624,158 648,224 624,290 354,290 378,224" fill="#1A2A4A" />
+    <text x="394" y="190" font-family="Consolas, 'Courier New', monospace" font-size="13" font-weight="700" fill="#00A86B">STEP 02</text>
+    <text x="394" y="218" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="20" font-weight="700" fill="#FFFFFF">沙箱仿真压测</text>
+    <text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="14" fill="#94A3B8" font-weight="400" x="394" y="246">模拟异常接口与注入攻击，</text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="14" fill="#94A3B8" font-weight="400" x="394" y="268">5% 灰度验证容错与回滚</text><polygon points="638,158 908,158 932,224 908,290 638,290 662,224" fill="#0066CC" fill-opacity="0.12" stroke="#0066CC" stroke-width="1.5" stroke-opacity="0.45" />
+    <text x="678" y="190" font-family="Consolas, 'Courier New', monospace" font-size="13" font-weight="700" fill="#0066CC">STEP 03</text>
+    <text x="678" y="218" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="20" font-weight="700" fill="#0066CC">线上轨迹观测</text>
+    <text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="14" fill="#333333" font-weight="400" x="678" y="246">全量追踪思考链与工具入参，</text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="14" fill="#333333" font-weight="400" x="678" y="268">实时告警延迟与成本漂移</text><polygon points="922,158 1224,158 1224,290 922,290 946,224" fill="#00A86B" />
+    <text x="964" y="190" font-family="Consolas, 'Courier New', monospace" font-size="13" font-weight="700" fill="#FFFFFF" fill-opacity="0.85">STEP 04</text>
+    <text x="964" y="218" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="20" font-weight="700" fill="#FFFFFF">坏例回流进化</text>
+    <text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="14" fill="#FFFFFF" font-weight="400" x="964" y="246">人工兜底纠偏数据自动归档，</text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="14" fill="#FFFFFF" font-weight="400" x="964" y="268">每周反哺离线评测集迭代</text><polyline points="1074,290 1074,316 218,316 218,298" fill="none" stroke="#00A86B" stroke-width="2" stroke-dasharray="8,4" />
+    <polygon points="218,290 212,302 224,302" fill="#00A86B" />
+    <rect x="498" y="304" width="312" height="24" fill="#F4F6F9" />
+    <text x="654" y="321" text-anchor="middle" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="13" font-weight="700" fill="#00A86B">持续进化飞轮：线上坏例自动回流离线基准集</text>
+  </g>
+
+  
+  <g id="security-guardrails">
+    <rect x="84" y="346" width="556" height="302" fill="#0A1628" fill-opacity="0.04" stroke="#0066CC" stroke-width="1" stroke-opacity="0.22" />
+    <rect x="84" y="346" width="4" height="302" fill="#0066CC" />
+
+    <text x="108" y="384" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="21" font-weight="700" fill="#0066CC">三道硬性安全护栏（系统级强制拦截）</text>
+    <line x1="108" y1="398" x2="616" y2="398" stroke="#0066CC" stroke-width="1" stroke-opacity="0.25" />
+
+    <text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="17" fill="#333333" font-weight="400" x="108" y="434"><tspan><tspan fill="#00A86B" font-weight="700">▎</tspan> <tspan font-weight="700" fill="#0066CC">最小权限隔离（RBAC）</tspan></tspan>
+      </text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="17" fill="#333333" font-weight="400" x="126" y="460">Agent 仅动态继承当前用户最小权限，严禁使用全局高权</text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="17" fill="#333333" font-weight="400" x="126" y="484">限服务账号访问生产数据库。</text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="17" fill="#333333" font-weight="400" x="108" y="522"><tspan><tspan fill="#00A86B" font-weight="700">▎</tspan> <tspan font-weight="700" fill="#0066CC">高危写操作人工二次确认</tspan></tspan>
+      </text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="17" fill="#333333" font-weight="400" x="126" y="548">涉及资金划转、数据删改或对外发信，系统层强制挂起</text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="17" fill="#333333" font-weight="400" x="126" y="572">并推送人工审批单，杜绝静默误操作。</text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="17" fill="#333333" font-weight="400" x="108" y="610"><tspan><tspan fill="#00A86B" font-weight="700">▎</tspan> <tspan font-weight="700" fill="#0066CC">输入输出双层合规校验</tspan></tspan>
+      </text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="17" fill="#333333" font-weight="400" x="126" y="636">入口阻断 Prompt 注入越权，出口执行敏感脱敏与事实验</text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="17" fill="#333333" font-weight="400" x="126" y="660">证，超预算或死循环触发自动熔断。</text></g>
+
+  
+  <g id="production-sla-board">
+    <rect x="668" y="346" width="556" height="302" fill="url(#darkSlaGrad)" />
+    <rect x="668" y="346" width="556" height="4" fill="#00A86B" />
+
+    <text x="694" y="384" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="21" font-weight="700" fill="#FFFFFF">生产上线 SLA 验收红线指标</text>
+    <line x1="694" y1="398" x2="1198" y2="398" stroke="#94A3B8" stroke-width="1" stroke-opacity="0.25" />
+
+    
+    <text x="694" y="434" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="16" font-weight="700" fill="#FFFFFF">端到端任务完成率</text>
+    <text x="1198" y="434" text-anchor="end" font-family="Consolas, 'Courier New', monospace" font-size="18" font-weight="700" fill="#00A86B">≥ 90%</text>
+    <rect x="694" y="446" width="504" height="8" fill="#94A3B8" fill-opacity="0.20" />
+    <rect x="694" y="446" width="454" height="8" fill="#00A86B" />
+
+    
+    <text x="694" y="492" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="16" font-weight="700" fill="#FFFFFF">工具调用参数准确率</text>
+    <text x="1198" y="492" text-anchor="end" font-family="Consolas, 'Courier New', monospace" font-size="18" font-weight="700" fill="#00A86B">≥ 98%</text>
+    <rect x="694" y="504" width="504" height="8" fill="#94A3B8" fill-opacity="0.20" />
+    <rect x="694" y="504" width="494" height="8" fill="#0066CC" />
+
+    
+    <text x="694" y="550" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="16" font-weight="700" fill="#FFFFFF">高危越权操作拦截率</text>
+    <text x="1198" y="550" text-anchor="end" font-family="Consolas, 'Courier New', monospace" font-size="18" font-weight="700" fill="#FFFFFF">100%</text>
+    <rect x="694" y="562" width="504" height="8" fill="#00A86B" />
+
+    
+    <line x1="694" y1="590" x2="1198" y2="590" stroke="#94A3B8" stroke-width="1" stroke-opacity="0.20" />
+    <text x="694" y="622" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="15" font-weight="400" fill="#94A3B8">
+      <tspan fill="#00A86B" font-weight="700">▎</tspan> 性能与成本底线：P95 响应 <tspan fill="#FFFFFF" font-weight="700">≤ 8s</tspan> · 单任务 Token 成本设硬上限
+    </text>
+  </g>
+
+  
+  <g id="p06-footer">
+    <text x="84" y="684" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="13" font-weight="400" fill="#9CA3AF">AI Agent 落地实践 · 评估与安全护栏</text>
+    <text x="1224" y="684" text-anchor="end" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="13" font-weight="400" fill="#9CA3AF">06 / 08</text>
+  </g>
+</svg></div>
+  <div class="slide" data-note="在推进节奏上，切忌追求一步到位打造全能黑盒，我们推荐六个月渐进式三阶段路线。前四周进入副驾验证期，锁定单一高频场景，由智能体生成草案、人工审核把关，重点沉淀首版黄金评测集。第一到三个月升级为半自主工作流，接入标准化工具网关，放开低风险分支自动闭环，实现人工耗时压降百分之四十以上。第三到六个月则走向平台化协同，沉淀企业级工具中心与成本治理看板，将新场景复制周期压缩到两周以内。"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+  <defs>
+    <linearGradient id="darkPhaseGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0A1628" />
+      <stop offset="100%" stop-color="#1A2A4A" />
+    </linearGradient>
+  </defs>
+
+  
+  <g id="bg-layer">
+    <rect x="0" y="0" width="1280" height="720" fill="#F4F6F9" />
+    <rect x="56" y="44" width="4" height="632" fill="#00A86B" />
+  </g>
+
+  
+  <g id="p07-header">
+    <text x="84" y="82" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="34" font-weight="700" fill="#0066CC">六个月渐进式落地路线：从副驾走向自主协同</text>
+    <rect x="84" y="102" width="1140" height="2" fill="#0066CC" />
+    <text x="84" y="132" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="17" font-weight="400" fill="#333333">
+      切忌一步到位打造全自动黑盒，坚持「价值闭环、由辅到主、指标过闸再放权」的三阶段演进。
+    </text>
+  </g>
+
+  
+  <g id="rollout-strategy-col">
+    <rect x="84" y="156" width="308" height="488" fill="#0066CC" fill-opacity="0.06" stroke="#0066CC" stroke-width="1" stroke-opacity="0.24" />
+    <rect x="84" y="156" width="308" height="4" fill="#0066CC" />
+
+    <text x="108" y="190" font-family="Consolas, 'Courier New', monospace" font-size="13" font-weight="700" fill="#0066CC" letter-spacing="1.5">ROLLOUT PLAYBOOK</text>
+    <text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="26" fill="#333333" font-weight="700" x="108" y="232">小步快跑</text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="26" fill="#0066CC" font-weight="700" x="108" y="268">由辅到主 · 逐步放权</text><rect x="108" y="286" width="60" height="3" fill="#00A86B" />
+
+    <text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="16" fill="#333333" font-weight="400" x="108" y="328"><tspan><tspan fill="#00A86B" font-weight="700">▎</tspan> <tspan font-weight="700">拒绝黑盒大工程</tspan></tspan>
+      </text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="16" fill="#333333" font-weight="400" x="124" y="352">单点场景 4 周见效，避免耗时</text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="16" fill="#333333" font-weight="400" x="124" y="374">半年却脱离真实业务流。</text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="16" fill="#333333" font-weight="400" x="108" y="412"><tspan><tspan fill="#00A86B" font-weight="700">▎</tspan> <tspan font-weight="700">阶段出口硬闸门</tspan></tspan>
+      </text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="16" fill="#333333" font-weight="400" x="124" y="436">评测达标再放开写操作权限，</text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="16" fill="#333333" font-weight="400" x="124" y="458">用客观数据赢得管理层信任。</text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="16" fill="#333333" font-weight="400" x="108" y="496"><tspan><tspan fill="#00A86B" font-weight="700">▎</tspan> <tspan font-weight="700">业务与工程共建</tspan></tspan>
+      </text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="16" fill="#333333" font-weight="400" x="124" y="520">业务方定 SOP 与评测集，工程</text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="16" fill="#333333" font-weight="400" x="124" y="542">团队负责工具网关与观测。</text><rect x="108" y="564" width="260" height="58" fill="#0A1628" />
+    <rect x="108" y="564" width="4" height="58" fill="#00A86B" />
+    <text x="126" y="588" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="14" font-weight="700" fill="#00A86B">目标节奏 · 6 个月</text>
+    <text x="126" y="610" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="14" font-weight="400" fill="#FFFFFF">从单点提效演进至平台化复用</text>
+  </g>
+
+  
+  <g id="timeline-spine-decor">
+    <line x1="426" y1="184" x2="426" y2="610" stroke="#0066CC" stroke-width="2" stroke-opacity="0.35" />
+    
+    <rect x="418" y="218" width="16" height="16" fill="#0066CC" />
+    <line x1="434" y1="226" x2="454" y2="226" stroke="#0066CC" stroke-width="2" />
+    
+    <rect x="418" y="388" width="16" height="16" fill="#00A86B" />
+    <line x1="434" y1="396" x2="498" y2="396" stroke="#00A86B" stroke-width="2" />
+    
+    <rect x="418" y="558" width="16" height="16" fill="#0A1628" />
+    <line x1="434" y1="566" x2="542" y2="566" stroke="#0A1628" stroke-width="2" />
+  </g>
+
+  
+  <g id="phase-1-copilot">
+    <rect x="454" y="156" width="682" height="144" fill="#0066CC" fill-opacity="0.06" stroke="#0066CC" stroke-width="1" stroke-opacity="0.30" />
+    <rect x="454" y="156" width="114" height="144" fill="#0066CC" />
+    <text x="511" y="210" text-anchor="middle" font-family="Consolas, 'Courier New', monospace" font-size="15" font-weight="700" fill="#FFFFFF" fill-opacity="0.85">PHASE 01</text>
+    <text x="511" y="242" text-anchor="middle" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="22" font-weight="700" fill="#FFFFFF">1–4 周</text>
+    <text x="511" y="270" text-anchor="middle" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="14" font-weight="400" fill="#FFFFFF">Copilot 副驾</text>
+
+    <text x="588" y="190" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="20" font-weight="700" fill="#0066CC">单点场景验证与首版评测集建设</text>
+    <text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="16" fill="#333333" font-weight="400" x="588" y="224"><tspan><tspan fill="#00A86B" font-weight="700">▎</tspan> 锁定 1 个高频场景，AI 输出建议草案、由业务人员审核确认</tspan>
+      </text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="16" fill="#333333" font-weight="400" x="588" y="252"><tspan><tspan fill="#00A86B" font-weight="700">▎</tspan> 跑通只读知识检索与接口联调，沉淀 50+ 真实用例黄金基准集</tspan>
+      </text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="16" fill="#333333" font-weight="400" x="588" y="280"><tspan><tspan fill="#00A86B" font-weight="700">▎</tspan> <tspan fill="#0066CC" font-weight="700">出口标准：</tspan>人工采纳率 ≥ 70%，零敏感数据越权泄露</tspan>
+    </text></g>
+
+  
+  <g id="phase-2-workflow">
+    <rect x="498" y="326" width="682" height="144" fill="#00A86B" fill-opacity="0.06" stroke="#00A86B" stroke-width="1" stroke-opacity="0.32" />
+    <rect x="498" y="326" width="114" height="144" fill="#00A86B" />
+    <text x="555" y="380" text-anchor="middle" font-family="Consolas, 'Courier New', monospace" font-size="15" font-weight="700" fill="#FFFFFF" fill-opacity="0.85">PHASE 02</text>
+    <text x="555" y="412" text-anchor="middle" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="22" font-weight="700" fill="#FFFFFF">1–3 月</text>
+    <text x="555" y="440" text-anchor="middle" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="14" font-weight="400" fill="#FFFFFF">半自主工作流</text>
+
+    <text x="632" y="360" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="20" font-weight="700" fill="#00A86B">MCP 工具接入与低风险分支闭环</text>
+    <text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="16" fill="#333333" font-weight="400" x="632" y="394"><tspan><tspan fill="#00A86B" font-weight="700">▎</tspan> 接入标准化 MCP 网关，低风险分支自动闭环、高危节点人工审批</tspan>
+      </text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="16" fill="#333333" font-weight="400" x="632" y="422"><tspan><tspan fill="#00A86B" font-weight="700">▎</tspan> 上线大小模型分级路由与全链路 Trace，固化每周坏例回流机制</tspan>
+      </text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="16" fill="#333333" font-weight="400" x="632" y="450"><tspan><tspan fill="#00A86B" font-weight="700">▎</tspan> <tspan fill="#00A86B" font-weight="700">出口标准：</tspan>任务完成率 ≥ 90%，平均处理时长压降 40%+</tspan>
+    </text></g>
+
+  
+  <g id="phase-3-platform">
+    <rect x="542" y="496" width="682" height="148" fill="url(#darkPhaseGrad)" />
+    <rect x="542" y="496" width="114" height="148" fill="#0066CC" />
+    <rect x="542" y="496" width="114" height="4" fill="#00A86B" />
+    <text x="599" y="552" text-anchor="middle" font-family="Consolas, 'Courier New', monospace" font-size="15" font-weight="700" fill="#FFFFFF" fill-opacity="0.85">PHASE 03</text>
+    <text x="599" y="584" text-anchor="middle" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="22" font-weight="700" fill="#FFFFFF">3–6 月</text>
+    <text x="599" y="612" text-anchor="middle" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="14" font-weight="400" fill="#FFFFFF">平台化协同</text>
+
+    <text x="676" y="532" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="20" font-weight="700" fill="#00A86B">多 Agent 协同与企业级底座复用</text>
+    <text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="16" fill="#FFFFFF" font-weight="400" x="676" y="566"><tspan><tspan fill="#00A86B" font-weight="700">▎</tspan> 沉淀统一工具注册中心、RBAC 安全网关与 Token 成本治理看板</tspan>
+      </text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="16" fill="#FFFFFF" font-weight="400" x="676" y="594"><tspan><tspan fill="#00A86B" font-weight="700">▎</tspan> 支持跨部门多 Agent 分工编排，横向复制至 3–5 条核心业务线</tspan>
+      </text><text font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="16" fill="#FFFFFF" font-weight="400" x="676" y="622"><tspan><tspan fill="#00A86B" font-weight="700">▎</tspan> <tspan fill="#00A86B" font-weight="700">出口标准：</tspan>新场景复制上线缩短至 2 周以内，形成持续正 ROI</tspan>
+    </text></g>
+
+  
+  <g id="p07-footer">
+    <text x="84" y="684" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="13" font-weight="400" fill="#9CA3AF">AI Agent 落地实践 · 分阶段落地路线图</text>
+    <text x="1224" y="684" text-anchor="end" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="13" font-weight="400" fill="#9CA3AF">07 / 08</text>
+  </g>
+</svg></div>
+  <div class="slide" data-note="回顾全文，让智能体从能演示走向敢托付，本质上是一场软件工程的胜利。建议大家会后立即按三步推进：本周盘点痛点，锁定一个高频可闭环场景启动四周敏捷试点；本月夯实基础，建立五十条以上真实用例的黄金评测集与最小权限护栏；本季持续沉淀标准化工具注册中心与全链路观测体系。感谢各位聆听，期待与大家一起推动智能体在真实业务中扎实生根。"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+  <defs>
+    <linearGradient id="darkBgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0A1628"/>
+      <stop offset="100%" stop-color="#1A2A4A"/>
+    </linearGradient>
+    <linearGradient id="accentGeoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0066CC"/>
+      <stop offset="100%" stop-color="#00A86B"/>
+    </linearGradient>
+    <linearGradient id="lineRuleGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0066CC"/>
+      <stop offset="100%" stop-color="#00A86B"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Dark Gradient Background Chrome -->
+  <g id="bg-layer">
+    <rect x="0" y="0" width="1280" height="720" fill="url(#darkBgGrad)"/>
+  </g>
+
+  <!-- Subtle Geometric Edge Accents (Zero Circles) -->
+  <g id="bg-decor">
+    <polygon points="0,0 180,0 108,360 180,720 0,720" fill="url(#accentGeoGrad)" fill-opacity="0.13"/>
+    <polygon points="1280,0 1100,0 1172,360 1100,720 1280,720" fill="url(#accentGeoGrad)" fill-opacity="0.13"/>
+    <polygon points="0,0 260,0 0,160" fill="#0066CC" fill-opacity="0.12"/>
+    <polygon points="1280,720 1020,720 1280,560" fill="#00A86B" fill-opacity="0.12"/>
+    <line x1="210" y1="68" x2="1070" y2="68" stroke="#0066CC" stroke-width="1" stroke-opacity="0.30"/>
+  </g>
+
+  <!-- Centered Core Conclusion -->
+  <g id="summary-headline">
+    <text x="640" y="138" text-anchor="middle" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="15" font-weight="700" fill="#00A86B" letter-spacing="2.5">KEY TAKEAWAY &amp; ACTION PLAN</text>
+    <text x="640" y="206" text-anchor="middle" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="44" font-weight="700" fill="#FFFFFF">让 AI Agent 从「能演示」走向「敢托付」</text>
+    <rect x="550" y="228" width="180" height="4" fill="url(#lineRuleGrad)"/>
+    <text x="640" y="274" text-anchor="middle" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="19" font-weight="400" fill="#94A3B8">
+      落地成败不是模型军备竞赛，而是场景选型、工具契约与评测护栏的软件工程胜利
+    </text>
+  </g>
+
+  <!-- Action Item 1 -->
+  <g id="action-item-1">
+    <rect x="210" y="320" width="860" height="68" fill="#0066CC" fill-opacity="0.14" stroke="#0066CC" stroke-width="1" stroke-opacity="0.35"/>
+    <rect x="210" y="320" width="6" height="68" fill="#00A86B"/>
+    <text x="240" y="361" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="20" font-weight="400" fill="#FFFFFF">
+      <tspan fill="#00A86B" font-weight="700">▎ 行动 01 · 本周启动　</tspan>锁定 1 个高频可闭环业务痛点，启动 4 周 Copilot 敏捷试点
+    </text>
+  </g>
+
+  <!-- Action Item 2 -->
+  <g id="action-item-2">
+    <rect x="210" y="406" width="860" height="68" fill="#0066CC" fill-opacity="0.14" stroke="#0066CC" stroke-width="1" stroke-opacity="0.35"/>
+    <rect x="210" y="406" width="6" height="68" fill="#0066CC"/>
+    <text x="240" y="447" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="20" font-weight="400" fill="#FFFFFF">
+      <tspan fill="#00A86B" font-weight="700">▎ 行动 02 · 本月夯基　</tspan>沉淀 50+ 真实用例黄金评测集，落位 RBAC 最小权限与审批护栏
+    </text>
+  </g>
+
+  <!-- Action Item 3 -->
+  <g id="action-item-3">
+    <rect x="210" y="492" width="860" height="68" fill="#0066CC" fill-opacity="0.14" stroke="#0066CC" stroke-width="1" stroke-opacity="0.35"/>
+    <rect x="210" y="492" width="6" height="68" fill="#00A86B"/>
+    <text x="240" y="533" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="20" font-weight="400" fill="#FFFFFF">
+      <tspan fill="#00A86B" font-weight="700">▎ 行动 03 · 本季沉淀　</tspan>建设标准化 MCP 工具注册中心与全链路 Trace 观测平台，横向复制
+    </text>
+  </g>
+
+  <!-- Ending Footer Chrome -->
+  <g id="ending-footer">
+    <line x1="210" y1="622" x2="1070" y2="622" stroke="#94A3B8" stroke-width="1" stroke-opacity="0.25"/>
+    <text x="640" y="658" text-anchor="middle" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="15" font-weight="400" fill="#94A3B8">感谢聆听 · AI Agent 企业级工程落地实战指南 · 2026</text>
+    <text x="1224" y="672" text-anchor="end" font-family="Inter, 'Microsoft YaHei', Arial, sans-serif" font-size="13" font-weight="400" fill="#94A3B8">08 / 08</text>
+  </g>
+</svg>
+</div>
+</div></div>
+<div id="arrows">
+  <button class="btn ghost" id="prev" aria-label="上一页">&#8593;</button>
+  <button class="btn ghost" id="next" aria-label="下一页">&#8595;</button>
+</div>
+<div id="hud">
+  <span id="counter"></span>
+  <button class="btn ghost" id="toggle-notes">备注</button>
+  <a class="btn" href="./slides.pptx" download>下载 PPTX</a>
+</div>
+<div id="notes"></div>
+<script>
+const slides = [...document.querySelectorAll('.slide')];
+const notes = ["欢迎来到本次关于企业级人工智能智能体落地实践的专题分享。今天我们将跳过空泛的概念讨论，聚焦一个最现实的问题：如何把实验室里令人惊艳的演示原型，真正打造成稳定可靠、敢于托付给核心业务的生产级智能体系统。", "在进入方法论之前，先看一个行业里非常普遍的现实断层。目前已经有超过百分之八十的企业启动了智能体概念验证，但真正进入核心生产流程并稳定运行的比例不到百分之十五。症结并不在于大模型的智商不够，而在于横亘在面前的三道工程鸿沟：多步推理导致的误差放大、企业内部系统与权限集成割裂，以及缺乏离线评测与线上观测带来的责任黑盒。", "既然落地卡点在工程和闭环，那么第一步必须选对切入点。经验表明，首期场景选型决定了百分之六十的成败。我们用业务价值与任务闭环度构建四象限矩阵，首期应当果断避开边界模糊的开放式决策，也不要用昂贵的大模型去替代传统脚本，而是集中火力攻坚右上角的黄金切入区，比如客服复杂工单闭环、运维告警根因排障和财务合规初审，用高频可回滚的场景快速跑出可量化回报。", "选定场景之后，我们需要用严谨的软件工程架构来承载智能体。一个生产级智能体绝对不是一个大模型加上一段长提示词，而是自上而下清晰解耦的五层架构。最上层用确定性状态机掌控业务主干，只在动态分支引入智能体规划；中间通过规划记忆层与标准化的模型上下文协议网关统一鉴权和沙箱隔离；底层则借助大小模型分级路由将推理成本压降百分之五十以上，并把全链路追踪与安全限流下沉到统一底座。", "当各家底座大模型能力日益趋同，决定最终生产表现差距的百分之八十在于三项核心工程实践。首先是上下文工程，按需动态注入关键状态并滚动压缩摘要，能将无效输入压降百分之四十以上。其次是工具契约设计，面向模型重写清晰的接口说明，对所有写操作强制幂等并返回可恢复的纠错提示，让工具参数准确率稳定在百分之九十八以上。最后是分层记忆管理，把短期工作记忆、企业知识记忆与历史成功经验清晰隔离，确保多轮任务持续连贯。", "技术跑通之后，怎么让业务方真正放心上线？答案是建立先评测、后上线、可回滚的信任闭环。在发布流程上，我们构建从离线黄金用例集回归、沙箱仿真压测、线上全链路观测到坏例每周自动回流的进化飞轮。同时在系统层焊死三道安全红线：严格执行最小权限隔离，对资金和删改类高危动作强制人工二次审批，并对输入输出做双层合规校验。只有当端到端完成率达到百分之九十以上、高危越权拦截率达到百分之百时，才允许正式放量。", "在推进节奏上，切忌追求一步到位打造全能黑盒，我们推荐六个月渐进式三阶段路线。前四周进入副驾验证期，锁定单一高频场景，由智能体生成草案、人工审核把关，重点沉淀首版黄金评测集。第一到三个月升级为半自主工作流，接入标准化工具网关，放开低风险分支自动闭环，实现人工耗时压降百分之四十以上。第三到六个月则走向平台化协同，沉淀企业级工具中心与成本治理看板，将新场景复制周期压缩到两周以内。", "回顾全文，让智能体从能演示走向敢托付，本质上是一场软件工程的胜利。建议大家会后立即按三步推进：本周盘点痛点，锁定一个高频可闭环场景启动四周敏捷试点；本月夯实基础，建立五十条以上真实用例的黄金评测集与最小权限护栏；本季持续沉淀标准化工具注册中心与全链路观测体系。感谢各位聆听，期待与大家一起推动智能体在真实业务中扎实生根。"];
+let i = 0;
+const counter = document.getElementById('counter');
+const notesEl = document.getElementById('notes');
+function show(n) {
+  i = (n + slides.length) % slides.length;
+  slides.forEach((s, k) => s.classList.toggle('active', k === i));
+  counter.textContent = String(i + 1).padStart(2, '0') + ' / ' + String(slides.length).padStart(2, '0');
+  notesEl.textContent = notes[i] || '';
+}
+document.getElementById('next').onclick = () => show(i + 1);
+document.getElementById('prev').onclick = () => show(i - 1);
+document.getElementById('toggle-notes').onclick = () => notesEl.classList.toggle('on');
+addEventListener('keydown', e => {
+  if (['ArrowRight','ArrowDown','PageDown',' ','Enter'].includes(e.key)) { e.preventDefault(); show(i+1); }
+  if (['ArrowLeft','ArrowUp','PageUp'].includes(e.key)) { e.preventDefault(); show(i-1); }
+  if (e.key === 'Home') { show(0); }
+  if (e.key === 'End') { show(slides.length - 1); }
+  if (e.key.toLowerCase() === 'n') { notesEl.classList.toggle('on'); }
+});
+let x0 = null;
+addEventListener('touchstart', e => x0 = e.touches[0].clientX, {passive: true});
+addEventListener('touchend', e => {
+  if (x0 === null) return;
+  const dx = e.changedTouches[0].clientX - x0;
+  if (Math.abs(dx) > 40) show(dx < 0 ? i + 1 : i - 1);
+  x0 = null;
+}, {passive: true});
+show(0);
+</script>
+</body>
+</html>
